@@ -9,7 +9,9 @@ workstream, WS-13, is on `main` as `ebf8431dc`, and the closing
 validation, WS-V, passed on that commit (section 12). The whole release
 check passed the same day on `8bfda7936`, `main`'s newest commit then.
 Section 8.3 lists what stands beside the order: small pieces, and what
-waits on the maintainer.
+waits on the maintainer. Since 2026-12-31 one workstream is open again:
+WS-22 builds AL-17, which replaces ELK, whose license the maintainer does
+not admit.
 
 Built in the worktree `.claude/worktrees/rb-authoring-ws0` and on `main`
 since 2026-12-27, through the merge commit `0ce536b91` (section 12):
@@ -2716,6 +2718,52 @@ gap.
     seeds stored exports whose digest is made up. The second is a reason
     to leave the two export tables as they are.
 
+- **F-142. ELK ships under a license the maintainer does not want, and
+  adopted text requires it.** Class: read and run, 2026-12-31 at
+  `dea6cb00f`.
+  - `elkjs` 0.9.3 is EPL-2.0. Mermaid 12.2.0 depends on it. Composition
+    REQ-RC-112 and REQ-RC-115 and Reporting REQ-RPT-081 require ELK.
+  - The 65 Go modules linked into the programs are all permissive. In
+    the browser bundle only `elkjs` is not; `dompurify` may be taken
+    under Apache-2.0.
+  - In the renderer's installation `lightningcss` 1.33.0 is MPL-2.0. It
+    comes with Slidev's Vite, by the lockfile; no built image was read.
+    About a dozen of the 41 pinned system packages are LGPL and two are
+    MPL-2.0.
+  - Used in development and not shipped: `axe-core` (MPL-2.0), another
+    `lightningcss` and the libvips of `sharp` (LGPL).
+- **F-143. Dagre draws the same diagrams, and its weak points can be
+  repaired after the layout.** Class: run in scratch, 2026-12-31, with
+  the slide kit's own code in the pinned Chromium. 139 diagrams: ten of
+  incidents, 19 awkward ones, among them the largest admitted, and 110
+  random ones of which half have groups. 1,840 lines.
+
+  | Counted | ELK | Plain dagre | Prototype |
+  | --- | ---: | ---: | ---: |
+  | Lines behind a box that is not an end | 0 | 182 | 0 |
+  | Arrows with no visible line | 0 | 4 | 0 |
+  | Diagrams refused | 0 | 0 | 0 |
+  | Lines over a group's name | 20 | 24 | 27 |
+
+  - The cause: dagre chooses sound bends, and the first and the last
+    stretch then run straight between a bend and a box, across a neighbor
+    in the same row.
+  - The prototype moves no box. It leads such a stretch around the boxes
+    by the shortest way, 10 drawing units clear of them. For the 110
+    random diagrams that took 50 ms in all, and for the 19 awkward ones
+    106 ms. Every diagram drew the same bytes twice.
+  - The prototype is scratch code with no tests. Not tried: notes in
+    state diagrams as obstacles, generated reports, a PDF.
+- **F-144. Hand-placed diagrams have these faults today.** Class: run in
+  scratch, 2026-12-31. 131 flowcharts with one to three boxes placed at
+  random: 262 of 1,780 lines run behind a box, 11 arrows have no visible
+  line and two diagrams are refused. With the prototype: none of 1,778,
+  seven, and three. Most of the seven join boxes that were placed over
+  each other.
+  - The first placement changes the engine from ELK to dagre, so it
+    moves other boxes: in each of 67 flowcharts, by up to 1,909 drawing
+    units. With one layout it moved none.
+
 ## 5. Gap register
 
 **G-1. Diagram colors (F-1). Needs no decision.**
@@ -4241,6 +4289,7 @@ D-13 settle the version and the marks.**
   files and 66 packages. For `elkjs`, ship its EPL-2.0 text with the
   address of its source. The legal reading is still owed; the maintainer
   arranges it, and WS-4 is not held for it.
+  **No longer owed since 2026-12-31:** `elkjs` is to go (D-112).
 - **Q-6. Does the renderer move to `@cantoo/pdf-lib`?** The choices are to
   move to it, to move to `@pdfme/pdf-lib`, or to stay on 1.17.1.
   Recommendation: move to `@cantoo/pdf-lib` at the exact version WS-0
@@ -4502,6 +4551,21 @@ D-13 settle the version and the marks.**
   maintainer's word, and F-141 was found while drafting it.
   **Answered 2026-12-31: the database.** "Build the check", to a question
   that named it as a new migration. What follows is D-111 and WS-21.
+
+- **Q-19. Is AL-17 adopted, and in which parts?** Raised on 2026-12-31
+  (D-112). Section 7.21 holds the words. AL-17a replaces ELK with the
+  slide kit's own layout in decks and in generated reports. AL-17b says
+  that no line runs behind a box, that every arrow is visible and that
+  names and labels stay readable. Recommended: both. AL-17a alone draws
+  worse than today.
+  **Answered 2026-12-31: both.** "Adopt both", to the question "Adopt
+  both parts of AL-17?".
+- **Q-20. Does D-112 reach what the PDF renderer needs to run?** Raised
+  on 2026-12-31 (F-142). `lightningcss` (MPL-2.0) comes with Slidev's
+  Vite, and about a dozen system libraries under Chromium are LGPL or
+  MPL. Recommended: leave the unchanged system libraries outside the
+  rule, and examine whether `lightningcss` can be left out. Neither has
+  been examined, and neither holds AL-17.
 
 ### 6.1 Settled by recommendation
 
@@ -5364,6 +5428,19 @@ changes it.
     which hold the same pair. The Job compares its input before it draws.
     Not chosen: AL-16.
 
+- **D-112.** Libraries carry permissive licenses, 2026-12-31. The
+  maintainer's words: "I'm only interested in licenses that are
+  compatible with MIT, Apache 2, or otherwise permissive. If Elkjs does
+  not fit this, then it should not be adopted."
+  - `elkjs` is EPL-2.0, a weak copyleft license, and is to go. The legal
+    reading of Q-5 is no longer owed. AL-17 is the specification change
+    and WS-22 the build.
+  - A package with a choice of licenses counts by its permissive one.
+  - Whether the rule reaches `lightningcss` and the renderer's system
+    libraries is Q-20.
+  - The maintainer added that the change also improves how diagrams are
+    drawn. That is AL-17b.
+
 ## 7. Specification units
 
 Five units are adopted and applied: AL-2, AL-3, AL-4, AL-8 and AL-10.
@@ -5393,6 +5470,7 @@ and applied the same day (section 7.10).
 | AL-14 | Core 01 §1; Core 04 §9.1A | AL-14a: a new Core 01 requirement, REQ-01-722: every `2xx` and `304` answer for a static file of the packaged browser build carries an entity tag made from the `sha256` of its row in the client asset-set manifest and `Cache-Control: no-cache`, and no `Last-Modified`; a matching `If-None-Match` is answered `304`, and no `304` is given on a date. A new Core 04 criterion for it, AC-703. AL-14b: the root document carries `Cache-Control: no-cache`. | None since Q-13 was answered on 2026-12-28 | G-3 (Q-13) | Adopted 2026-12-28 in both parts and committed on `main`; section 7.15 |
 | AL-15 | Core 04 §12.3.5; Core 04 §9.1A | AL-15a: a new Core 04 requirement, REQ-04-177: an application listener offers `h2` and `http/1.1`, a WebSocket opens over HTTP/1.1 only, and an HTTP/2 connection that has had no open request for 120 seconds receives `GOAWAY` and is closed. A new Core 04 criterion for it, AC-704. AL-15b: the limits of HTTP/1.1, 5 seconds for a request header and 120 seconds between requests. | None since K-54 was answered on 2026-12-28 | K-54 | Adopted 2026-12-28 in both parts, three passages corrected (D-69): Core 04 REQ-04-177 and AC-704. Committed on `main`; section 7.16 |
 | AL-16 | Composition NLSpec | AL-16a: a new REQ-RC-042a: a read, a retirement or a save without `document` compares the stored document with its stored digest, and a mismatch answers `409` with `composition_digest_mismatch` and no part of the deck; the builder says that the deck did not open. AL-16b: starting an export makes the same comparison. A minor version. | None | F-133 | Drafted 2026-12-31, not adopted: Q-18 was answered with WS-21; section 7.20 |
+| AL-17 | Composition NLSpec §9.2, §9.3, §16; Reporting NLSpec §16.1 | AL-17a: flowcharts and state diagrams, in decks and in generated reports, use the slide kit's own layout on dagre in place of ELK, and placing a box moves no other. AL-17b: a new REQ-RC-115a: no line runs behind a box that is not one of its ends, every arrow is visible, and no box or group covers a name or a label. A Composition minor and a Reporting patch. | None | D-112, F-142 to F-144 | Drafted and adopted in both parts on 2026-12-31 (Q-19), as Report Composition 2.15.0 and Reporting 2.0.3; section 7.21. Committed on `main` the same day. WS-22 builds it |
 
 ### 7.1 How the drafts are written and checked
 
@@ -8914,6 +8992,232 @@ Proposed:
 - The trials are F-133's and F-141's. Not tried: the unit's own check,
   because nothing is built.
 
+### 7.21 AL-17, one permissive layout for flowcharts and state diagrams, and how its lines run (D-112)
+
+Drafted on 2026-12-31, at the maintainer's word ("Draft it", then "add
+as part of the adoption, working on improving the diagram rendering").
+Adopted the same day in both parts, on the answer "Adopt both". It is
+applied as Report Composition 2.15.0 and Reporting 2.0.3, with an
+Appendix J record, and was committed on `main` the same day, in one
+commit with this section. Not built: WS-22. The draft below stays as the record of what was offered.
+`After` quotes the unchanged text a new passage follows, `Now` the text a
+passage replaces, and `Proposed` the unit's own words.
+
+Two sentences were changed with it that the draft had missed, neither in
+what it requires. The `positions` row of Table 7-F2 said that an empty
+list means Mermaid arranges everything, and now says that no box was
+moved by hand. REQ-RC-115 ignored `positions` for "other diagram types";
+since it now opens with state diagrams too, it says "a diagram that is
+not a flowchart".
+
+Why adopted text changes. `elkjs` is EPL-2.0, which D-112 does not
+admit, and three adopted sentences require ELK: REQ-RC-112, REQ-RC-115
+and REQ-RPT-081. Plain dagre draws the same diagrams less well (F-143),
+so the unit also says what a drawing must hold.
+
+Version classes, the draft's reading and the maintainer's to confirm at
+adoption: a Composition minor, `2.15.0` as the file stands, and a
+Reporting patch, `2.0.3`, as `2.0.1` was for the sentence that chose
+ELK. The apply script reads both numbers from the files.
+
+The unit has two parts. AL-17a replaces the engine. AL-17b says how
+lines run. AL-17b needs AL-17a. AL-17a alone is possible and not
+recommended: lines would run behind boxes that ELK leads them around.
+
+#### AL-17a, the slide kit's layout in place of ELK
+
+Composition §1, a new sentence group. After:
+
+> Version 2.14.1 is an editorial patch: the sentence on version 2.3.0 no longer
+> names a migration, because Core 01 §2.1A refuses every database that could hold
+> an older deck.
+
+Proposed:
+
+> Version 2.15.0 lays out flowcharts and state diagrams with the slide kit's own
+> layout in place of ELK (REQ-RC-115). Their boxes stand in other places than
+> before unless a box was placed by hand. It changes no member, route or error
+> code.
+
+Composition REQ-RC-112, two places. Now:
+
+> toolchain (Reporting §20). State diagrams MUST use ELK. A Sankey diagram's links
+
+Proposed:
+
+> toolchain (Reporting §20). The profile MUST name the layout of REQ-RC-115 for
+> flowcharts and state diagrams. A Sankey diagram's links
+
+Now:
+
+> Flowcharts MUST
+> use the explicit layouts of REQ-RC-115. Neither host may retry a failure
+> using a different engine.
+
+Proposed:
+
+> Neither host may retry a failure using a different engine.
+
+Composition REQ-RC-115. Now:
+
+> A flowchart without hand placement MUST use ELK. A flowchart with hand
+> placement MUST use `cartulary-placed`, the slide kit's dagre layout.
+> Adding the first placement or removing the last can move other boxes.
+> The selected layout arranges every box first. Each box named in `positions`
+> is then moved so that its centre is at the given point; a group is redrawn
+
+Proposed:
+
+> Flowcharts and state diagrams MUST use the slide kit's own layout, which is
+> built on dagre. It arranges every box first, the same way whatever `positions`
+> holds, so placing a box by hand moves no other box. Each box named in
+> `positions` is then moved so that its centre is at the given point; a group is
+> redrawn
+
+Composition §16, Table 16-A, the row `RC-FIX-126`. Now:
+
+> laid out by ELK and with hand placement;
+
+Proposed:
+
+> laid out automatically and with hand placement;
+
+Composition §16, Table 16-A, one new row after `RC-FIX-135`. Proposed:
+
+> | `RC-FIX-136` | A flowchart drawn without hand placement, then with one box placed by hand, then without it again. | No other box moves in the second drawing. The third is byte-identical to the first. |
+
+Reporting §1. After:
+
+> # 1. Status, scope, and authority
+
+Proposed:
+
+> Version `2.0.3` lays out generated flowcharts with the layout of Report
+> Composition REQ-RC-115 in place of ELK (REQ-RPT-081).
+
+Reporting REQ-RPT-081. Now:
+
+> The release profile MUST explicitly use
+> ELK for generated flowcharts in standalone SVG and Slidev output.
+
+Proposed:
+
+> The release profile MUST name the layout
+> of Report Composition REQ-RC-115 for generated flowcharts in standalone SVG and
+> Slidev output. A generated flowchart has no hand placement.
+
+#### AL-17b, how lines run
+
+Composition §1, in the sentence group of AL-17a. After:
+
+> Their boxes stand in other places than
+> before unless a box was placed by hand.
+
+Proposed:
+
+> It says how their arrows are drawn (REQ-RC-115a).
+
+Composition REQ-RC-115. Now:
+
+> an arrow that touches a moved box is
+> drawn straight between its ends, and two such arrows between the same boxes are
+> bent apart so both stay visible.
+
+Proposed:
+
+> an arrow that touches a moved box is
+> drawn straight between its ends, or around the boxes that stand between them
+> (REQ-RC-115a), and two such arrows between the same boxes are bent apart so both
+> stay visible.
+
+Composition §9.3, a new requirement after REQ-RC-115. After:
+
+> Mermaid's. A position whose box is not in the drawing is kept and ignored. For
+> other diagram types `positions` is ignored.
+
+Proposed:
+
+> **REQ-RC-115a**
+> In a flowchart and in a state diagram, with and without hand placement:
+>
+> - the line of an arrow MUST NOT run behind a box that is not one of its ends.
+>   The layout leads the line around the box and moves no box for it;
+> - every arrow MUST have a visible line between its ends, except one that the
+>   text itself makes invisible. An arrow between a box or a group and a group
+>   around it runs between the inner one and the outer one's edge;
+> - a box or a group MUST NOT cover the name of another, or an arrow's label.
+>
+> Where the analyst places boxes over each other, over a name or over a label,
+> the placement stands: the second and third rules then do not apply to what it
+> covers, and the diagram is still drawn.
+
+Composition §16, Table 16-A, one new row after `RC-FIX-136`. Proposed:
+
+> | `RC-FIX-137` | Flowcharts and state diagrams whose arrows pass several rows of boxes and cross groups, up to the bounds of Table 9-A; arrows between a box and a group around it, in both directions; the flowcharts again with boxes placed by hand. | No line runs behind a box that is not one of its ends. Every arrow has a visible line. Without hand placement no name or label is covered. Two drawings are byte-identical. |
+
+Reporting REQ-RPT-081, one sentence after AL-17a's. After:
+
+> A generated flowchart has no hand placement.
+
+Proposed:
+
+> REQ-RC-115a applies to it.
+
+#### What the maintainer should know before adopting
+
+1. What an analyst gains. Placing one box by hand no longer rearranges
+   the rest: today it does in each of 67 flowcharts tried, by up to
+   1,909 drawing units. Lines in hand-placed diagrams no longer run
+   behind boxes: 262 did in 131 diagrams, and none with the prototype.
+2. What changes. Every flowchart and state diagram without hand
+   placement is drawn differently. The grouped example comes out wider,
+   with the "Internet" group below the other two and not beside them. In
+   the prototype lines go at any angle with rounded corners, where ELK's
+   run at right angles.
+3. What is lost. ELK places groups better in some diagrams. The unit
+   repairs how lines run and not where groups stand.
+4. Nothing new is refused. The rules bind the drawing and not the
+   analyst.
+5. Generated reports change too. Their reference outputs are made
+   again. A stored report keeps its bytes.
+6. No new dependency. `dagre-d3-es` (MIT) already ships with Mermaid,
+   and hand placement uses it today.
+7. Until WS-22 is built, the product is behind the text and ships
+   `elkjs`.
+
+#### Notes for the reader of the draft
+
+- The draft names no line form and no library version: both are the slide
+  kit's design, as REQ-RC-112 has it. The prototype's rounded corners
+  matter for the first rule: with the curved lines of today's hand
+  placement, 13 of 728 lines in grouped diagrams still touched a box,
+  because a curve cuts its corners.
+- Arrows over a group's name are not in the rules. ELK draws 20 such
+  lines in the 139 diagrams and the prototype 27. A line that enters a
+  group from above its middle meets the name.
+- A mark on a diagram is placed in drawing units (REQ-RC-117), so a mark
+  on an automatic flowchart keeps its spot while the boxes move. No deck
+  exists outside tests.
+- The unit states no rule on licenses. D-112 binds this plan. A rule for
+  the whole project would belong in `AGENTS.md`, and was not asked for.
+- Appendix J's records of 2026-12-18 name ELK as history and stay.
+- Design, the Core and the domain glossary do not name the engine.
+- For the build, WS-22:
+  - The layout becomes the only one in the deck profile and the release
+    profile. Both release hosts load Mermaid's module themselves and can
+    register it (`mermaid.ts`, `slidev.ts`).
+  - Mermaid names `elkjs` as a dependency and loads ELK as a chunk.
+    Leaving it out touches the Mermaid patch and the lockfile, which
+    builds most cached units again once. Mermaid's package also holds
+    bundled copies in files the product does not load
+    (`mermaid.js`, `mermaid.min.js`, `mermaid.esm.min`). How they stay
+    out of the renderer's installation is not designed.
+  - With rounded corners the conversion to passive SVG refuses a drawing
+    that holds a line without length. Three hand-placed diagrams of 131
+    were still refused with the prototype, and two are today.
+  - The analyst guide's sentence that the first placement switches the
+    engine goes.
+
 ## 8. Workstreams
 
 | Workstream | Gap | Depends on | Status |
@@ -8941,6 +9245,7 @@ Proposed:
 | WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | DONE 2026-12-28, on `main` since the fast-forward of that day: commit `c309dd686` on `rb-authoring-ws19-package-staging-test`. The fixture copy as one exported function with a reads directive, fixed staged names in place of arguments (D-77), and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, three planted defects and the three smoke rows (F-102). Owner `harness.release`, outside the builder |
 | WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | DONE: built 2026-12-28 in the worktree, committed on 2026-12-29 as `a09138b64` and on `main` since that day: one word in the row's family file and the regenerated render index (D-78, F-105). Owner `platform.ws`, outside the builder |
 | WS-21 A deck's digest held by the database | F-133 | Q-18, answered 2026-12-31; no unit | DONE 2026-12-31: `830799245`, merged into `main` the same day (section 12) |
+| WS-22 One permissive layout | D-112, F-142 to F-144 | AL-17 adopted (Q-19), met 2026-12-31 | Not started. `elkjs` leaves what ships, the slide kit's layout draws every flowchart and state diagram, and its lines meet REQ-RC-115a; section 7.21 has the notes for the build |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-30 on `ebf8431dc` (section 12); `make release-check` passed later that day on `8bfda7936` |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -9261,8 +9566,12 @@ the maintainer's word:
 - K-72 went with WS-10. K-57 stays open after the release check, which
   asks for two static files without a browser.
 
-Waiting on the maintainer, outside the steps: the legal reading of
-`elkjs` (Q-5, K-9); the review of the threat model for HTTP/2 (K-64);
+Next since 2026-12-31: WS-22 builds AL-17, which replaces ELK and says
+how lines run. It waits on the maintainer's word to start. Waiting on an
+answer: how far the rule on licenses reaches (Q-20).
+
+Waiting on the maintainer, outside the steps: the review of the threat
+model for HTTP/2 (K-64);
 the release license report (K-16), the renderer row's cache key (K-30)
 and the image's base (K-39), each harness or release work outside
 this plan; the leftover folders of K-40; and K-55, which matters only
@@ -9378,7 +9687,7 @@ AL-16 names `RC-FIX-136`.
 | K-6. The passive conversion refuses chart or icon output. | G-5 or G-6 needs a new allowance. | WS-0 items 4 and 5 found none needed: icons and pie charts are admitted, and the bar and line chart needs one keyword the adopted table already allows. |
 | K-7. The deck document change is wide. | WS-8 touches the server, contracts, fixtures and guides at once. | WS-0 item 9 counts 238 lines in 60 files; WS-8 is last so nothing else waits on it. |
 | K-8. Other sessions edit the same documents. | A unit applied by line number lands in the wrong place. | Units are applied by matching quoted text, and files are written last. |
-| K-9. The `elkjs` license needs more than a notice. | A step this plan cannot define. | Since Q-5 (2026-12-27) the notices carry its EPL-2.0 text and the address of its source. The legal reading is still owed and the maintainer arranges it; WS-4 is not held for it. ELK stays as REQ-RC-115 requires. |
+| K-9. The `elkjs` license needs more than a notice. | A step this plan cannot define. | Since Q-5 (2026-12-27) the notices carry its EPL-2.0 text and the address of its source. Since 2026-12-31 no legal reading is owed: `elkjs` is to go (D-112, AL-17, WS-22). Until then it ships with its notice. |
 | K-10. A Mermaid upgrade renames a chart chunk. | The frame build fails. | The build already fails closed on a missing chunk name, and since WS-5 on a missing grammar name. |
 | K-11. The fork reads or writes a PDF differently. | The server's reader refuses an export, a pinned digest moves, or an added option weakens a check. | Closed 2026-12-27: Q-6 declined the move. WS-0 item 11 found one byte of difference, the server's reader admitting the fork's output, and no pinned digest. G-11's criteria hold the options and the server's admission. |
 | K-12. The Sankey draws only with gradients. | It needs an SVG allowance or is left out. | WS-0 item 12 found three link colors that draw without one; the profile sets one. |
@@ -9449,6 +9758,7 @@ AL-16 names `RC-FIX-136`.
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
 | K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
 | K-79. Four faults of diagrams that were found beside K-71 (F-135 to F-138). | An analyst who types a navy comment shape saw no label. | The first (F-135), which needs text that only typing gives, was repaired on 2026-12-31 (D-109): commit `c0881686b`, on `main` since that day. Another, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. The third, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. The last, the names of near Gantt markers (F-138), was repaired on 2026-12-31 (D-108): commit `11ca0b75a`, on `main` since that day. |
+| K-80. ELK leaves and its better placing of groups with it (F-143). | Some grouped diagrams come out wider, and a group can stand where the analyst did not expect it. | AL-17b holds the lines. Hand placement moves a group's boxes, and after AL-17 it moves no others. Where groups stand is not repaired. |
 
 ## 11. Considered and not planned
 
@@ -12661,3 +12971,31 @@ lockfile holds 1.18.0.
   Committed the same day, this tracker alone, and merged into `main`, at
   the maintainer's word. `main` had gained one commit by then
   (`2331ac506`, Network Flow's), which this run does not cover.
+- **2026-12-31, AL-17 drafted: one permissive layout.** At the
+  maintainer's word ("Draft it"), with better drawing added to it while
+  it was written. Section 7.21 holds the unit in two parts, and Q-19 asks
+  for its adoption. New here: F-142 to F-144, D-112, Q-19, Q-20, AL-17,
+  WS-22 and K-80.
+  The comparison ran in scratch. No specification file, code or test
+  changed, and nothing was adopted or built.
+  Drafted in the worktree on `rb-authoring-al17-dagre`, cut at
+  `dea6cb00f`, this tracker alone.
+  Checked: the 11 quotes in section 7.21 each occur once, in the two
+  specifications or in AL-17a's own text; the new names are free in the
+  adopted text; and `make lint-markdown` passes with no finding.
+- **2026-12-31, AL-17 adopted in both parts.** At the maintainer's word
+  ("Adopt both"). Applied in the worktree and not in the main checkout,
+  so that no uncommitted specification file stands in another session's
+  way there. Changed: Report Composition (2.15.0), Reporting (2.0.3) and
+  Appendix J, with a record, a ledger row and the amendment noted in the
+  row of FU-3. A script replayed the draft's own blocks on the old
+  paragraphs and found the applied words equal, but for the two
+  sentences that section 7.21 names. `make lint-markdown` passes and
+  counts 1649 requirements, 720 criteria and 11724 pairs with no finding,
+  as before.
+  No code, test, contract or generated file changed. Until WS-22 is
+  built the product is behind the text: it draws with ELK and ships
+  `elkjs`. Q-20 is open and holds nothing.
+  Committed on `main` the same day, at the maintainer's word ("Commit the
+  adopted AL-17 text with its record and the tracker"), the four files in
+  one commit with this entry. Next: WS-22.
