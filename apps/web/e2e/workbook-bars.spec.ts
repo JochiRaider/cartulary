@@ -1,13 +1,29 @@
 import {
+  cartularyDesignTokenVars,
+  gridFilterApplyTestId,
+  gridFilterFieldTestId,
+  gridFilterValueTestId,
   gridShellTestId,
+  savedViewActionMenuTestId,
+  savedViewActionMenuTriggerTestId,
   savedViewModifiedTestId,
   savedViewSelectorTestId,
+  systemViewSwitcherMenuTestId,
+  systemViewSwitcherTriggerTestId,
+  workbookColumnsMenuTestId,
+  workbookColumnsMenuTriggerTestId,
+  workbookFilterOperatorTestId,
+  workbookFilterPopoverTestId,
+  workbookFilterPopoverTriggerTestId,
   workbookPresenceSummaryTestId,
+  workbookSortMenuTestId,
+  workbookSortMenuTriggerTestId,
 } from "@cartulary/ui-contracts";
 import {
   decisionsViewSchemaId,
   hostsViewSchemaId,
   identitiesViewSchemaId,
+  indicatorsViewSchemaId,
   notesViewSchemaId,
   timelineViewSchemaId,
 } from "@cartulary/view-contracts";
@@ -650,4 +666,167 @@ test("The browsing strip centres its controls in its band on every surface and a
     await viewportSettlesAt(page, { width: 1280, height: 720 });
     await expectCentred(`${surface.name} back at 1280`);
   }
+});
+
+test("Every overlay of the View bar stays within the width its token names at 1440 and 768 pixels", async ({
+  page,
+}) => {
+  const view = timelineViewSchemaId;
+  const incident = await createIncident(
+    page,
+    uniqueIncidentKey("BAR-OVERLAYS"),
+    "View bar overlay widths",
+  );
+  const dialog = (name: string | RegExp) => page.getByRole("dialog", { name });
+  const overlays: readonly {
+    readonly name: string;
+    readonly trigger: Locator;
+    readonly panel: Locator;
+    /** The group whose control folds this one away in the compact band. */
+    readonly fold?: "Query" | "View options";
+  }[] = [
+    {
+      name: "saved views",
+      trigger: page.getByTestId(savedViewSelectorTestId(view)),
+      panel: dialog("Saved views"),
+    },
+    {
+      name: "saved-view actions",
+      trigger: page.getByTestId(savedViewActionMenuTriggerTestId(view)),
+      panel: page.getByTestId(savedViewActionMenuTestId(view)),
+    },
+    {
+      name: "sort",
+      trigger: page.getByTestId(workbookSortMenuTriggerTestId(view)),
+      panel: page.getByTestId(workbookSortMenuTestId(view)),
+      fold: "Query",
+    },
+    {
+      name: "filters",
+      trigger: page.getByTestId(workbookFilterPopoverTriggerTestId(view)),
+      panel: page.getByTestId(workbookFilterPopoverTestId(view)),
+      fold: "Query",
+    },
+    {
+      name: "columns",
+      trigger: page.getByTestId(workbookColumnsMenuTriggerTestId(view)),
+      panel: page.getByTestId(workbookColumnsMenuTestId(view)),
+      fold: "View options",
+    },
+    {
+      name: "navigation details",
+      trigger: page.getByRole("button", { name: "Navigation", exact: true }),
+      panel: dialog("Navigation details"),
+    },
+  ];
+  const compact = 768;
+  for (const width of [1440, compact]) {
+    await viewportSettlesAt(page, { width, height: 900 });
+    await openSurface(page, incident, view);
+    const most = await layoutTokenPx(
+      page,
+      "--ct-layout-viewBarOverlayMaxInlineSize",
+    );
+    for (const { name, trigger, panel, fold } of overlays) {
+      if (width === compact && fold !== undefined) {
+        // Each starts with its group folded, whatever the last one left open.
+        await openSurface(page, incident, view);
+        const folded = viewBar(page).getByRole("button", {
+          name: `${fold} controls`,
+          exact: true,
+        });
+        await folded.click();
+        await expect(trigger, `${name} at ${width}`).toBeVisible();
+        const size = await folded.evaluate(
+          (control) =>
+            control.nextElementSibling?.getBoundingClientRect().width ?? 0,
+        );
+        softly(size, `${fold} controls at ${width}`).toBeGreaterThan(0);
+        softly(size, `${fold} controls at ${width}`).toBeLessThanOrEqual(
+          most + 0.01,
+        );
+      }
+      await trigger.click();
+      await expect(panel, `${name} at ${width}`).toBeVisible();
+      const size = await panel.evaluate(
+        (element) => element.getBoundingClientRect().width,
+      );
+      softly(size, `${name} at ${width}`).toBeLessThanOrEqual(most + 0.01);
+      await page.keyboard.press("Escape");
+      await expect(panel, `${name} closes at ${width}`).toHaveCount(0);
+    }
+  }
+});
+
+test("Every group in More views, Sort and Filters is named by its visible name in one type", async ({
+  page,
+}) => {
+  const view = indicatorsViewSchemaId;
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
+  const incident = await createIncident(
+    page,
+    uniqueIncidentKey("GROUP-NAMES"),
+    "Group names in menus",
+  );
+  await openSurface(page, incident, view);
+  const role = (part: "fontFamily" | "fontSize" | "fontWeight") =>
+    cartularyDesignTokenVars[`--ct-typography-compact-metadata-${part}`];
+  const expectGroups = async (panel: Locator, names: readonly string[]) => {
+    for (const name of names) {
+      const group = panel.getByRole("group", { name, exact: true });
+      await expect(group, name).toBeVisible();
+      const label = group.getByText(name, { exact: true }).first();
+      await expect(label, name).toBeVisible();
+      softly(
+        await label.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            family: style.fontFamily.replaceAll('"', ""),
+            size: style.fontSize,
+            weight: style.fontWeight,
+            colour: style.color,
+            case: style.textTransform,
+          };
+        }),
+        name,
+      ).toEqual({
+        family: role("fontFamily"),
+        size: role("fontSize"),
+        weight: role("fontWeight"),
+        colour: tokenColour("--ct-colors-ink-muted"),
+        case: "none",
+      });
+    }
+    // No group stands beside them without a name of its own.
+    softly(await panel.getByRole("group").count()).toBe(names.length);
+  };
+
+  await page.getByTestId(systemViewSwitcherTriggerTestId()).click();
+  await expectGroups(page.getByTestId(systemViewSwitcherMenuTestId()), [
+    "Investigation",
+    "Coordination",
+    "Additional analysis",
+    "Extensions",
+  ]);
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId(workbookSortMenuTriggerTestId(view)).click();
+  await expectGroups(page.getByTestId(workbookSortMenuTestId(view)), [
+    "Applied sorts",
+    "Add sort",
+  ]);
+  await page.keyboard.press("Escape");
+
+  const filters = page.getByTestId(workbookFilterPopoverTriggerTestId(view));
+  const panel = page.getByTestId(workbookFilterPopoverTestId(view));
+  await filters.click();
+  await page
+    .getByTestId(gridFilterFieldTestId(view))
+    .selectOption("indicator.indicator_type");
+  await page.getByTestId(workbookFilterOperatorTestId(view)).selectOption("eq");
+  await page.getByTestId(gridFilterValueTestId(view)).selectOption("ipv4_addr");
+  await page.getByTestId(gridFilterApplyTestId(view)).click();
+  await expect(panel).toHaveCount(0);
+  await filters.click();
+  await expectGroups(panel, ["Applied filters"]);
 });

@@ -49,6 +49,52 @@ export function cartularyDesignTokenReference(
   return `var(${name})`;
 }
 
+type TypeRoleOf<Name> = Name extends `--ct-typography-${infer Role}-fontFamily`
+  ? Role
+  : never;
+/** A text role of Design §6.2. */
+export type CartularyTypeRole = TypeRoleOf<CartularyDesignTokenVarName>;
+
+const typeRoleMembers = [
+  "fontFamily",
+  "fontSize",
+  "fontWeight",
+  "lineHeight",
+  "letterSpacing",
+] as const;
+
+/**
+ * A text role whole, as members of a style object. A text takes its role here
+ * or from `cartularyTypeRoleCssText`, never member by member: a part of a role
+ * is another role, without a name.
+ */
+export function cartularyTypeRoleStyle(
+  role: CartularyTypeRole,
+): Readonly<
+  Record<(typeof typeRoleMembers)[number], CartularyDesignTokenReference>
+> {
+  const member = (name: (typeof typeRoleMembers)[number]) =>
+    cartularyDesignTokenReference(`--ct-typography-${role}-${name}`);
+  return {
+    fontFamily: member("fontFamily"),
+    fontSize: member("fontSize"),
+    fontWeight: member("fontWeight"),
+    lineHeight: member("lineHeight"),
+    letterSpacing: member("letterSpacing"),
+  };
+}
+
+/** A text role whole, as the declarations of a stylesheet's rule. */
+export function cartularyTypeRoleCssText(role: CartularyTypeRole): string {
+  const style = cartularyTypeRoleStyle(role);
+  return typeRoleMembers
+    .map(
+      (name) =>
+        `  ${name.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}: ${style[name]};`,
+    )
+    .join("\n");
+}
+
 export type WorkbookGridDensityMetrics = {
   readonly cellPaddingBlockCssPx: number;
   readonly cellPaddingInlineCssPx: number;

@@ -1,4 +1,7 @@
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import {
+  cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
+} from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
   memo,
@@ -9,7 +12,6 @@ import {
 } from "react";
 import { DisclosureSummary } from "../../../shared/controls/controls";
 import { ListTimestamp, listTimestamp } from "../../../shared/listTimestamp";
-import { workbookTypography } from "../../components/workbookFormStyles";
 import {
   dismissWorkbookDisclosure,
   WorkbookInspectorTechnicalDetails,
@@ -370,7 +372,7 @@ const eventStyle = {
   overflowWrap: "anywhere",
 } satisfies CSSProperties;
 const metadataStyle = {
-  ...workbookTypography("compact-metadata"),
+  ...cartularyTypeRoleStyle("compact-metadata"),
   margin: 0,
   color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;
@@ -384,7 +386,7 @@ const unitStyle = {
   gap: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 const unitTitleStyle = {
-  ...workbookTypography("section-heading"),
+  ...cartularyTypeRoleStyle("section-heading"),
   margin: 0,
 } satisfies CSSProperties;
 const changesStyle = {
@@ -397,7 +399,7 @@ const changeStyle = {
   gap: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 const valueStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   margin: 0,
   whiteSpace: "pre-wrap",
   overflowWrap: "anywhere",

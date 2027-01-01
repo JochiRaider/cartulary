@@ -80,6 +80,11 @@ that shows it again. A cell that was already out of view, a scrollport that
 grows and a grid without focus move nothing, and an open editor keeps its own
 reveal. A row's command that holds focus is kept in view by the same rule.
 
+A control of the layer that stands in a cell draws its focus ring inside its
+own box (Design §3.9). `styles.css` has the one rule for it, so a renderer
+states no ring; it keeps the control itself no higher than a compact row's
+cell. A selection checkbox keeps its ring outside its box.
+
 `commandCellHold.ts` keeps a row's command drawn while it holds focus. The
 vendor draws only the columns near the viewport and the column of its selected
 cell. While a command has focus, the adapter gives the vendor the command's

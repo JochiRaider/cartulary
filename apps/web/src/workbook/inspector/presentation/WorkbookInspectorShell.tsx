@@ -1,5 +1,6 @@
 import {
   cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
   workbookInspectorCloseButtonTestId,
   workbookInspectorPanelTestId,
 } from "@cartulary/ui-contracts";
@@ -22,7 +23,6 @@ import {
   Tab,
 } from "../../../shared/controls/controls";
 import { Icon } from "../../../shared/controls/icons";
-import { workbookTypography } from "../../components/workbookFormStyles";
 import { workbookSurfaceInspectorPanelStyle } from "../../layout/WorkbookSurfaceLayout";
 import { useWorkbookInspectorCapacity } from "../../layout/workbookInspectorCapacity";
 import {
@@ -252,10 +252,6 @@ export function WorkbookInspectorShell(props: WorkbookInspectorShellProps) {
         <style>{`
         [data-inspector-layout="adjacent"] [data-inspector-overlay-hint] {
           display: none;
-        }
-        [data-inspector-state] :is(button,summary,[tabindex]):focus-visible {
-          outline: var(--ct-component-focus-ring-border);
-          outline-offset: var(--ct-component-focus-ring-offset);
         }
         [data-inspector-state] [data-ct-control="button"] {
           white-space: normal;
@@ -588,7 +584,7 @@ function subjectTechnicalFields(
 
 const shellStyle = {
   ...workbookSurfaceInspectorPanelStyle,
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   display: "grid",
   gridTemplateRows: "auto minmax(0, 1fr)",
   overflow: "hidden",
@@ -623,7 +619,7 @@ const titleRowStyle = {
 } satisfies CSSProperties;
 const titleStackStyle = { minWidth: 0 } satisfies CSSProperties;
 const titleStyle = {
-  ...workbookTypography("surface-title"),
+  ...cartularyTypeRoleStyle("surface-title"),
   display: "-webkit-box",
   WebkitBoxOrient: "vertical",
   WebkitLineClamp: cartularyDesignPresentation.inspector.headerTitleLines,
@@ -646,7 +642,7 @@ const directNavigationStyle = {
 } satisfies CSSProperties;
 // Layout only: the control layer paints a section and marks the current one.
 const navigationButtonStyle = {
-  ...workbookTypography("button"),
+  ...cartularyTypeRoleStyle("button"),
   padding: "var(--ct-spacing-xs)",
   minBlockSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
   flexShrink: 0,
@@ -660,7 +656,7 @@ const measurementStyle = {
 } satisfies CSSProperties;
 // Layout only: unfinished work reads as a line of metadata.
 const attentionButtonStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   minBlockSize: cartularyDesignPresentation.inspector.fieldActionMinSizePx,
   padding: 0,
   justifyContent: "flex-start",
@@ -689,7 +685,7 @@ const panelSectionStyle = {
   borderBlockStart: "var(--ct-border-hairline)",
 } satisfies CSSProperties;
 const panelTitleStyle = {
-  ...workbookTypography("section-heading"),
+  ...cartularyTypeRoleStyle("section-heading"),
   margin: 0,
 } satisfies CSSProperties;
 const messageStyle = { margin: 0 } satisfies CSSProperties;

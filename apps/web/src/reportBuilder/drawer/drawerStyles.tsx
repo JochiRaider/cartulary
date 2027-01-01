@@ -1,6 +1,7 @@
 // The Incident panel's, screenshot picker's and export panel's rules, under
 // the builder's root class, with design tokens only (Design §13.2).
 
+import { cartularyTypeRoleCssText } from "@cartulary/ui-contracts";
 import { cssToken, reportBuilderRootClassName } from "../builderStyles";
 
 const root = `.${reportBuilderRootClassName}`;
@@ -66,20 +67,17 @@ ${root} .rb-record-name {
 
 ${root} .rb-record-meta {
   overflow: hidden;
-  font-size: ${cssToken("--ct-typography-compact-metadata-fontSize")};
-  line-height: ${cssToken("--ct-typography-compact-metadata-lineHeight")};
+${cartularyTypeRoleCssText("metadata")}
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 ${root} .rb-picker-heading {
   margin: 0 0 ${cssToken("--ct-spacing-xxs")};
-  font-size: ${cssToken("--ct-typography-compact-metadata-fontSize")};
-  line-height: ${cssToken("--ct-typography-compact-metadata-lineHeight")};
-  font-weight: ${cssToken("--ct-typography-section-heading-fontWeight")};
+${cartularyTypeRoleCssText("compact-metadata")}
 }
 
-${root} button.rb-picker-item[draggable="true"] {
+${root} .rb-picker-item[draggable="true"] {
   cursor: grab;
 }
 
@@ -104,8 +102,7 @@ ${root} .rb-picker-preview {
   overflow: hidden;
   border: 1px solid ${cssToken("--ct-colors-hairline")};
   background: ${cssToken("--ct-colors-surface-1")};
-  font-size: ${cssToken("--ct-typography-compact-metadata-fontSize")};
-  line-height: ${cssToken("--ct-typography-compact-metadata-lineHeight")};
+${cartularyTypeRoleCssText("compact-metadata")}
   padding: ${cssToken("--ct-spacing-xxs")};
 }
 

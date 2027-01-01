@@ -1,3 +1,4 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
   type RefObject,
@@ -138,6 +139,6 @@ const nameStyle: CSSProperties = {
 const missingStyle: CSSProperties = {
   margin: 0,
   color: "var(--ct-colors-semantic-conflict)",
-  fontWeight: "var(--ct-typography-compact-metadata-fontWeight)",
+  ...cartularyTypeRoleStyle("ui"),
   overflowWrap: "anywhere",
 };

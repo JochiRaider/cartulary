@@ -52,6 +52,7 @@ navigation uses semantic element refs without timers.
 | [useRegisteredOverlayNavigation.test.tsx](useRegisteredOverlayNavigation.test.tsx) | Tests registered overlay focus reconciliation, restoration cancellation, removed items, and an unavailable item that a press on a blank place leaves. |
 | [useTransientMessageController.test.tsx](useTransientMessageController.test.tsx) | Tests visible-time dismissal, hover/focus pausing, a pointer that arrives with no `mouseout` before it, that a message is counted only while its element is attached, and transient-message lifetime. |
 | [WorkspaceStatusLine.test.tsx](WorkspaceStatusLine.test.tsx) | Tests that states and confirmations share one polite line, that an error is an alert apart from it, and that a confirmation leaves after its visible time, held by the pointer, while states and errors stay. |
+| [typeRole.node.test.ts](typeRole.node.test.ts) | Checks that no source of the client names one member of the compact metadata role by itself: a text takes a role whole, from `cartularyTypeRoleStyle` or `cartularyTypeRoleCssText` of `@cartulary/ui-contracts`. |
 
 ## Control layer
 
@@ -71,6 +72,13 @@ application mounts that stylesheet once, beside the theme's variables.
   `neutral`, the state of its mention, or `conflict` for a cell's conflict
   mark. A chip that is only read is an
   `InformationChip`: it has its tone's rest paint and no state.
+- **Focus ring:** the layer draws the one ring, on `:focus-visible`, for its
+  controls and for any other focused place: a link, a disclosure, a region
+  that scrolls. A surface adds a rule only to draw the ring inside an edge
+  that would clip it, or for a place the program focuses.
+- **Text roles:** a text takes a role of Design §6.2 whole, from
+  `cartularyTypeRoleStyle` in a style object or `cartularyTypeRoleCssText` in
+  a stylesheet.
 - **Icon buttons on a line of text:** an `IconButton` has the baseline of a
   labelled button, from an empty label the stylesheet adds. Place it beside
   text or labelled buttons with baseline alignment and it sits on their line;
@@ -81,8 +89,9 @@ application mounts that stylesheet once, beside the theme's variables.
   control that is disabled takes the disabled fill and ink and keeps the cue
   that does not depend on colour: a tab its indicator, a menu item its weight.
 - **A command that waits:** a `Button` or an `IconButton` whose own request
-  is running says `pending`. The layer marks it busy and unavailable, ignores
-  a press and keeps it a tab stop. A browser takes keyboard focus from a
+  is running says `pending`. The layer marks it busy and unavailable, draws
+  it as loading and not as unavailable (Design §12.3), ignores a press and
+  keeps it a tab stop. A browser takes keyboard focus from a
   button that is natively disabled, so `pending` never disables one, whatever
   `disabled` says.
 - **A command that is unavailable:** `disabled` means unavailable for any

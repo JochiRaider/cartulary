@@ -1,3 +1,4 @@
+import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import type { PendingReplayUnitState } from "./pending/workbookPendingQueue";
 import type {
   WorkbookBatchAttempt,
@@ -27,6 +28,15 @@ export type WorkbookManagedPatchMutationDriver = {
   ) => Promise<void>;
 };
 
+/** A write of the analyst's own, made outside the queue, that was accepted. */
+export type WorkbookAcceptedPredecessor = {
+  readonly viewSchemaId: string;
+  /** The saved row the write was authored on. */
+  readonly previous: WorkbookQueryRow;
+  readonly accepted: WorkbookQueryRow;
+  readonly fieldKeys: readonly string[];
+};
+
 export type WorkbookTimelineRowMutationDriver = {
   readonly captureBatchSources?: (attempt: WorkbookBatchAttempt) => void;
   readonly kind: "timeline_row";
@@ -34,6 +44,7 @@ export type WorkbookTimelineRowMutationDriver = {
     receipt: WorkbookBatchReceipt,
     attempt: WorkbookBatchAttempt,
   ) => void;
+  readonly acceptPredecessor?: (write: WorkbookAcceptedPredecessor) => void;
   readonly drain: (
     unit: PendingReplayUnitState,
     envelope: Extract<
@@ -126,6 +137,11 @@ class WorkbookMutationDriverRegistryState {
     this.#timelineRowDriver?.acceptBatchPredecessor?.(receipt, attempt);
   }
 
+  /** Edits begun before the write's answer go on from the value it stored. */
+  acceptPredecessor(write: WorkbookAcceptedPredecessor): void {
+    this.#timelineRowDriver?.acceptPredecessor?.(write);
+  }
+
   envelope(unitId: string): WorkbookMutationOwnerEnvelope | null {
     return this.#owners.get(unitId) ?? null;
   }
@@ -165,6 +181,8 @@ export function createWorkbookMutationDriverRegistry() {
       receipt: WorkbookBatchReceipt,
       attempt: WorkbookBatchAttempt,
     ) => state.acceptBatchPredecessor(receipt, attempt),
+    acceptPredecessor: (write: WorkbookAcceptedPredecessor) =>
+      state.acceptPredecessor(write),
     envelope: (unitId: string) => state.envelope(unitId),
     drain: (unit: PendingReplayUnitState) => state.drain(unit),
   };

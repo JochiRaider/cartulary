@@ -12,6 +12,7 @@ import type { ViewContract } from "@cartulary/view-contracts";
 import { type RefObject, useRef } from "react";
 import {
   Button,
+  FieldGroup,
   FieldLabelText,
   MenuItem,
   Select,
@@ -673,92 +674,100 @@ function FilterQueryActions({
       style={queryListStyle}
     >
       {requestedChanges.length === 0 ? null : (
-        <strong>Unapplied changes</strong>
+        <FieldGroup style={queryGroupStyle}>
+          <legend>Unapplied changes</legend>
+          {requestedChanges.map((change) =>
+            change.kind === "removed" ? (
+              <div key={change.filter.fieldKey} style={appliedRowStyle}>
+                <span>Remove {change.label} · Unapplied</span>
+                <Button
+                  tone="quiet"
+                  ref={navigation.registerItem(
+                    `restore:${change.filter.fieldKey}`,
+                  )}
+                  aria-label={`Restore ${change.label}`}
+                  style={clearButtonStyle}
+                  onClick={() => onRestoreFilter(change.filter)}
+                >
+                  Restore
+                </Button>
+              </div>
+            ) : (
+              <div key={change.filter.fieldKey} style={appliedRowStyle}>
+                <MenuItem
+                  ref={navigation.registerItem(
+                    `edit_requested:${change.filter.fieldKey}`,
+                  )}
+                  aria-label={`Edit unapplied ${change.label}`}
+                  onClick={() => {
+                    onEditRequestedFilter(change.filter.fieldKey);
+                    navigation.focusItem("operator");
+                  }}
+                >
+                  {change.kind === "added" ? "Add" : "Change"} {change.label} ·
+                  Unapplied
+                </MenuItem>
+                {change.kind === "added" ? (
+                  <Button
+                    tone="quiet"
+                    ref={navigation.registerItem(
+                      `remove_requested:${change.filter.fieldKey}`,
+                    )}
+                    aria-label={`Remove unapplied ${change.label}`}
+                    style={clearButtonStyle}
+                    onClick={() =>
+                      onCommand({
+                        kind: "filter_remove",
+                        fieldKey: change.filter.fieldKey,
+                      })
+                    }
+                  >
+                    ×
+                  </Button>
+                ) : null}
+              </div>
+            ),
+          )}
+        </FieldGroup>
       )}
-      {requestedChanges.map((change) =>
-        change.kind === "removed" ? (
-          <div key={change.filter.fieldKey} style={appliedRowStyle}>
-            <span>Remove {change.label} · Unapplied</span>
-            <Button
-              tone="quiet"
-              ref={navigation.registerItem(`restore:${change.filter.fieldKey}`)}
-              aria-label={`Restore ${change.label}`}
-              style={clearButtonStyle}
-              onClick={() => onRestoreFilter(change.filter)}
-            >
-              Restore
-            </Button>
-          </div>
-        ) : (
-          <div key={change.filter.fieldKey} style={appliedRowStyle}>
-            <MenuItem
-              ref={navigation.registerItem(
-                `edit_requested:${change.filter.fieldKey}`,
-              )}
-              aria-label={`Edit unapplied ${change.label}`}
-              onClick={() => {
-                onEditRequestedFilter(change.filter.fieldKey);
-                navigation.focusItem("operator");
-              }}
-            >
-              {change.kind === "added" ? "Add" : "Change"} {change.label} ·
-              Unapplied
-            </MenuItem>
-            {change.kind === "added" ? (
+      {filterEntries.length === 0 ? null : (
+        <FieldGroup style={queryGroupStyle}>
+          <legend>Applied filters</legend>
+          {filterEntries.map((chip) => (
+            <div key={chip.key} style={appliedRowStyle}>
+              <MenuItem
+                ref={navigation.registerItem(`edit:${chip.key}`)}
+                aria-label={`Edit ${chip.accessibleName}`}
+                data-testid={workbookQueryOverflowEntryTestId(
+                  surface,
+                  "filter",
+                  chip.identity.fieldKey,
+                )}
+                onClick={() => {
+                  onEditFilter(chip.identity.fieldKey);
+                  navigation.focusItem("operator");
+                }}
+              >
+                {chip.label}
+              </MenuItem>
               <Button
                 tone="quiet"
-                ref={navigation.registerItem(
-                  `remove_requested:${change.filter.fieldKey}`,
-                )}
-                aria-label={`Remove unapplied ${change.label}`}
+                ref={navigation.registerItem(`remove:${chip.key}`)}
+                aria-label={`Remove ${chip.accessibleName}`}
                 style={clearButtonStyle}
-                onClick={() =>
-                  onCommand({
-                    kind: "filter_remove",
-                    fieldKey: change.filter.fieldKey,
-                  })
-                }
+                onClick={() => onCommand(chip.removeCommand)}
               >
                 ×
               </Button>
-            ) : null}
-          </div>
-        ),
+              {chip.scopeNote ? (
+                <span data-query-entry-scope-note style={scopeNoteStyle}>
+                  {chip.scopeNote}
+                </span>
+              ) : null}
+            </div>
+          ))}
+        </FieldGroup>
       )}
-      {filterEntries.length === 0 ? null : <strong>Applied filters</strong>}
-      {filterEntries.map((chip) => (
-        <div key={chip.key} style={appliedRowStyle}>
-          <MenuItem
-            ref={navigation.registerItem(`edit:${chip.key}`)}
-            aria-label={`Edit ${chip.accessibleName}`}
-            data-testid={workbookQueryOverflowEntryTestId(
-              surface,
-              "filter",
-              chip.identity.fieldKey,
-            )}
-            onClick={() => {
-              onEditFilter(chip.identity.fieldKey);
-              navigation.focusItem("operator");
-            }}
-          >
-            {chip.label}
-          </MenuItem>
-          <Button
-            tone="quiet"
-            ref={navigation.registerItem(`remove:${chip.key}`)}
-            aria-label={`Remove ${chip.accessibleName}`}
-            style={clearButtonStyle}
-            onClick={() => onCommand(chip.removeCommand)}
-          >
-            ×
-          </Button>
-          {chip.scopeNote ? (
-            <span data-query-entry-scope-note style={scopeNoteStyle}>
-              {chip.scopeNote}
-            </span>
-          ) : null}
-        </div>
-      ))}
       {filterCount > 0 || requestedFilterCount > 0 ? (
         <Button
           tone="quiet"
@@ -771,22 +780,26 @@ function FilterQueryActions({
           Clear filters
         </Button>
       ) : null}
-      {otherOverflow.length === 0 ? null : <strong>More applied query</strong>}
-      {otherOverflow.map((chip) => (
-        <MenuItem
-          key={chip.key}
-          ref={navigation.registerItem(`overflow:${chip.key}`)}
-          aria-label={`Edit ${chip.accessibleName}, hidden from the view bar`}
-          data-testid={workbookQueryOverflowEntryTestId(
-            surface,
-            chip.identity.kind,
-            chip.identity.fieldKey,
-          )}
-          onClick={() => onEditQueryEntry(chip)}
-        >
-          {chip.label}
-        </MenuItem>
-      ))}
+      {otherOverflow.length === 0 ? null : (
+        <FieldGroup style={queryGroupStyle}>
+          <legend>More applied query</legend>
+          {otherOverflow.map((chip) => (
+            <MenuItem
+              key={chip.key}
+              ref={navigation.registerItem(`overflow:${chip.key}`)}
+              aria-label={`Edit ${chip.accessibleName}, hidden from the view bar`}
+              data-testid={workbookQueryOverflowEntryTestId(
+                surface,
+                chip.identity.kind,
+                chip.identity.fieldKey,
+              )}
+              onClick={() => onEditQueryEntry(chip)}
+            >
+              {chip.label}
+            </MenuItem>
+          ))}
+        </FieldGroup>
+      )}
     </section>
   );
 }
@@ -822,6 +835,7 @@ const boundStyle = {
   gridTemplateColumns: "max-content minmax(0, 1fr)",
   gap: "var(--ct-spacing-xs)",
 };
+const queryGroupStyle = { display: "grid", gap: "var(--ct-spacing-xs)" };
 const appliedRowStyle = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr) max-content",

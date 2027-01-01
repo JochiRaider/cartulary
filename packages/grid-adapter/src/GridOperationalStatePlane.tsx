@@ -1,4 +1,7 @@
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import {
+  cartularyControlAttributes,
+  cartularyDesignPresentation,
+} from "@cartulary/ui-contracts";
 import {
   type MouseEvent as ReactMouseEvent,
   useCallback,
@@ -175,7 +178,12 @@ export function GridOperationalStatePlane({
           </div>
         )}
         {action === undefined ? null : (
-          <button disabled={actionPending} type="button" onClick={invokeAction}>
+          <button
+            {...cartularyControlAttributes("button", "secondary")}
+            disabled={actionPending}
+            type="button"
+            onClick={invokeAction}
+          >
             {action.label}
           </button>
         )}

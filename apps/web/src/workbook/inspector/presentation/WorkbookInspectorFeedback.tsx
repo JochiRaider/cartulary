@@ -1,3 +1,4 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -6,7 +7,6 @@ import {
   useRef,
 } from "react";
 import { Button, DisclosureSummary } from "../../../shared/controls/controls";
-import { workbookTypography } from "../../components/workbookFormStyles";
 import { useWorkbookInspectorNotice } from "../useWorkbookInspectorNotice";
 import type {
   WorkbookInspectorErrorPresentation,
@@ -283,7 +283,7 @@ export function WorkbookInspectorConfirmation({
 }
 
 const compactMetadataStyle = {
-  ...workbookTypography("compact-metadata"),
+  ...cartularyTypeRoleStyle("compact-metadata"),
   display: "flex",
   flexWrap: "wrap" as const,
   gap: "var(--ct-spacing-xs)",
@@ -296,7 +296,7 @@ const publicErrorStyle = {
   color: "var(--ct-colors-semantic-conflict)",
 } satisfies CSSProperties;
 const technicalDetailsStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;
 const technicalListStyle = {
@@ -308,7 +308,7 @@ const technicalTermStyle = {
   color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;
 const technicalValueStyle = {
-  ...workbookTypography("mono"),
+  ...cartularyTypeRoleStyle("mono"),
   margin: 0,
   overflowWrap: "anywhere" as const,
 } satisfies CSSProperties;

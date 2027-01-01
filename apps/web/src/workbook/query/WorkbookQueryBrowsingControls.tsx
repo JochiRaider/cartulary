@@ -1,7 +1,7 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useId, useState } from "react";
 import { Button, FieldGroup } from "../../shared/controls/controls";
 import { ListAppend } from "../../shared/ListAppend";
-import { workbookTypography } from "../components/workbookFormStyles";
 import type {
   WorkbookBrowseAction,
   WorkbookQueryBrowser,
@@ -238,7 +238,7 @@ const browsingGroupStyle = {
 // size after some layouts and not after others, which gave this strip two
 // content positions.
 const browsingStripStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   boxSizing: "border-box",
   minBlockSize: "var(--ct-layout-queryFooterHeight)",
   display: "flex",

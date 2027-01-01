@@ -159,6 +159,17 @@ HTTP attempt. Preparation waits for predecessor settlement and then validates th
 original field/dependency baseline. Pending feedback does not offer premature
 review of the predecessor's own echoed value.
 
+An inspector submission and the queue each wait for the other's earlier work on a
+record. The submission first waits until the queue and the other owners hold no
+write of its record. From then until the server answers, an uncertain answer
+included, the queue's dispatch guard holds a queued write of that record
+(`holdsQueuedWrites`), and with it the writes behind it; a submission still
+waiting holds nothing, so the two cannot wait for each other. The answer releases
+the queue. An accepted one is first delivered to the Timeline driver as the
+analyst's own predecessor, so the held edit builds on the stored value instead of
+asking for its review. Hosts, Identities and the generic surfaces refuse such an
+edit at admission.
+
 ## Save facts and recovery discovery
 
 `workbookMutationStatusProjector.ts` derives Saved/Syncing/Conflict independently

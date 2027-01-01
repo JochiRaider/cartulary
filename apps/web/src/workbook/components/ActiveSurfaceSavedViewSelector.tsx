@@ -1,4 +1,5 @@
 import {
+  cartularyTypeRoleStyle,
   savedViewModifiedTestId,
   savedViewStatusTestId,
 } from "@cartulary/ui-contracts";
@@ -33,7 +34,6 @@ import type { WorkbookSavedViewController } from "../savedviews/WorkbookSavedVie
 import { visuallyHiddenStyle } from "../utils/workbookStyles";
 import { SavedViewActionPanel } from "./SavedViewActionPanel";
 import { SavedViewBrowser } from "./SavedViewBrowser";
-import { workbookTypography } from "./workbookFormStyles";
 
 export type ActiveSurfaceSavedViewSelectorProps = {
   readonly presets?: ReactNode;
@@ -377,14 +377,14 @@ const compactSavedViewControlGroupStyle = { gap: "0.15rem" };
 
 // Layout only: the selected view's name is set as the surface title.
 const savedViewSelectStyle = {
-  ...workbookTypography("surface-title"),
+  ...cartularyTypeRoleStyle("surface-title"),
   inlineSize: "100%",
   minInlineSize: 0,
 };
 // Subordinate metadata (Design §7.1): whole while the group has room for it,
 // cut once the name is at its floor. Its tooltip keeps the full statement.
 const modifiedBadgeStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink-subtle)",
   minInlineSize: 0,
   overflow: "hidden",

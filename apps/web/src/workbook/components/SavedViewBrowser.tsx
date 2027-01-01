@@ -283,7 +283,6 @@ export function SavedViewBrowser({
             position: "fixed",
             inset: "auto",
             margin: 0,
-            boxSizing: "border-box",
             color: "var(--ct-colors-ink)",
             inlineSize: "min(26rem, 96vw)",
             maxInlineSize: "96vw",

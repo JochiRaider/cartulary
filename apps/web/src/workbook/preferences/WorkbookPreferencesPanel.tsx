@@ -122,7 +122,6 @@ export function WorkbookPreferencesPanel({
         fontSize: `var(--ct-density-${density}-fontSize)`,
       }}
     >
-      <style>{`[data-workbook-preferences] button:focus-visible { outline: var(--ct-border-focus); outline-offset: var(--ct-spacing-xs); } [data-workbook-preferences] button[aria-disabled="true"] { color: var(--ct-colors-ink-muted); cursor: not-allowed; }`}</style>
       <h3 id={`${prefix}-heading`} style={text}>
         Workbook startup preferences
       </h3>

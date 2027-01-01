@@ -16,7 +16,6 @@ import { useRegisteredOverlayNavigation } from "../../shared/useRegisteredOverla
 import { workbookFocusLandmarkId } from "../../shared/workbookFocusLandmarks";
 import { listSystemWorkbookSurfaceGroups } from "../models/workbookSurfaceRegistry";
 import { statusStripControlBlockSize } from "../utils/workbookStyles";
-import { workbookTypography } from "./workbookFormStyles";
 
 const systemWorkbookSurfaceGroups = listSystemWorkbookSurfaceGroups();
 const systemViewSwitcherEntries = systemWorkbookSurfaceGroups.flatMap((group) =>
@@ -138,11 +137,10 @@ export function SystemViewSwitcher({
           {systemWorkbookSurfaceGroups.map((group) => (
             <FieldGroup
               key={group.token}
-              aria-label={group.label}
               data-testid={systemViewSwitcherGroupTestId(group.token)}
               style={systemViewSwitcherGroupStyle}
             >
-              <legend style={systemViewSwitcherGroupLabelStyle}>
+              <legend style={systemViewSwitcherGroupNameStyle}>
                 {group.label}
               </legend>
               {group.entries.map((entry) => {
@@ -176,11 +174,8 @@ export function SystemViewSwitcher({
             </FieldGroup>
           ))}
           {extensions.length > 0 ? (
-            <FieldGroup
-              aria-label="Extensions"
-              style={systemViewSwitcherGroupStyle}
-            >
-              <legend style={systemViewSwitcherGroupLabelStyle}>
+            <FieldGroup style={systemViewSwitcherGroupStyle}>
+              <legend style={systemViewSwitcherGroupNameStyle}>
                 Extensions
               </legend>
               {extensions.map((extension) => (
@@ -248,11 +243,5 @@ const systemViewSwitcherGroupStyle = {
   padding: "0.35rem 0",
 };
 
-// A group heading is low-emphasis metadata: the accent is not for headings.
-const systemViewSwitcherGroupLabelStyle = {
-  ...workbookTypography("metadata"),
-  margin: "0.2rem 0.45rem",
-  padding: 0,
-  textTransform: "uppercase" as const,
-  color: "var(--ct-colors-ink-subtle)",
-};
+// Place only: the name's type and ink are the layer's for a group's legend.
+const systemViewSwitcherGroupNameStyle = { margin: "0.2rem 0.45rem" };

@@ -1,4 +1,7 @@
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import {
+  cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
+} from "@cartulary/ui-contracts";
 import type {
   ViewContract,
   ViewFieldContract,
@@ -19,7 +22,6 @@ import {
   IconButton,
 } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
-import { workbookTypography } from "../components/workbookFormStyles";
 import { useWorkbookWorkbench } from "../navigation/WorkbookWorkbenchContext";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import { inspectorSavedCellText } from "./inspectorSavedCellText";
@@ -310,7 +312,7 @@ function SavedFieldActions({
       {copyMessage ? (
         <dd
           style={{
-            ...workbookTypography("metadata"),
+            ...cartularyTypeRoleStyle("metadata"),
             margin: 0,
             gridColumn: "1 / -1",
           }}
@@ -363,7 +365,7 @@ function SavedValue({
   return (
     <>
       {value !== "" && value.trim() === "" ? (
-        <span style={workbookTypography("metadata")}>Whitespace only</span>
+        <span style={cartularyTypeRoleStyle("metadata")}>Whitespace only</span>
       ) : null}
       <div
         id={id}
@@ -445,13 +447,13 @@ const fieldStyle = {
   minInlineSize: 0,
 } satisfies CSSProperties;
 const labelStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink-muted)",
   minInlineSize: 0,
   overflowWrap: "anywhere",
 } satisfies CSSProperties;
 const valueStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   margin: 0,
   minInlineSize: 0,
 } satisfies CSSProperties;

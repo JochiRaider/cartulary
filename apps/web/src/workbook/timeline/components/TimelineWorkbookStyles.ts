@@ -1,15 +1,15 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
 import {
   workbookFormFieldStackStyle,
   workbookFormFieldsStyle,
-  workbookTypography,
 } from "../../components/workbookFormStyles";
 import { workbookSurfaceGridShellStyle } from "../../layout/WorkbookSurfaceLayout";
 
 export const timelineRowGutterWidth = 58;
 
 export const bodyStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   margin: 0,
   color: "var(--ct-colors-ink-muted)",
 };
@@ -27,7 +27,7 @@ export const timelineGridShellStyle = {
 
 export const labelStyle = {
   ...workbookFormFieldStackStyle,
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink-muted)",
 };
 
@@ -37,12 +37,12 @@ export const inspectorSectionStyle = {
 };
 
 export const relationshipHeadingStyle = {
-  ...workbookTypography("section-heading"),
+  ...cartularyTypeRoleStyle("section-heading"),
   margin: 0,
   color: "var(--ct-colors-ink-subtle)",
 };
 
 export const emptyInspectorRelationshipStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   color: "var(--ct-colors-ink-muted)",
 };

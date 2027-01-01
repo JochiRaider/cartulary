@@ -5,6 +5,8 @@ import {
   cartularyDesignTokenReference,
   cartularyDesignTokenVars,
   cartularyThemeColorSchemes,
+  cartularyTypeRoleCssText,
+  cartularyTypeRoleStyle,
 } from ".";
 
 describe("Cartulary design token exports", () => {
@@ -61,6 +63,23 @@ describe("Cartulary design token exports", () => {
   });
 
   it("builds typed references to authored design-token variables", () => {
+    // A text role is five members, the same in a style object and in a rule.
+    expect(cartularyTypeRoleStyle("compact-metadata")).toEqual({
+      fontFamily: "var(--ct-typography-compact-metadata-fontFamily)",
+      fontSize: "var(--ct-typography-compact-metadata-fontSize)",
+      fontWeight: "var(--ct-typography-compact-metadata-fontWeight)",
+      lineHeight: "var(--ct-typography-compact-metadata-lineHeight)",
+      letterSpacing: "var(--ct-typography-compact-metadata-letterSpacing)",
+    });
+    expect(cartularyTypeRoleCssText("mono")).toBe(
+      [
+        "  font-family: var(--ct-typography-mono-fontFamily);",
+        "  font-size: var(--ct-typography-mono-fontSize);",
+        "  font-weight: var(--ct-typography-mono-fontWeight);",
+        "  line-height: var(--ct-typography-mono-lineHeight);",
+        "  letter-spacing: var(--ct-typography-mono-letterSpacing);",
+      ].join("\n"),
+    );
     expect(cartularyDesignTokenReference("--ct-colors-ink")).toBe(
       "var(--ct-colors-ink)",
     );

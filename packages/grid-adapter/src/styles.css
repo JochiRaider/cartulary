@@ -86,25 +86,10 @@
   overflow-wrap: anywhere;
 }
 
-.cartulary-grid-operational-state-content button {
-  background: var(--ct-colors-surface-3);
-  border: var(--ct-border-hairline);
-  color: var(--ct-colors-ink);
-  cursor: pointer;
+/* Layout only: the control layer paints the state's command. */
+.cartulary-grid-operational-state-content [data-ct-control="button"] {
   flex: 0 0 auto;
-  font: inherit;
-  padding: var(--ct-spacing-xs) var(--ct-spacing-sm);
   pointer-events: auto;
-}
-
-.cartulary-grid-operational-state-content button:disabled {
-  cursor: wait;
-  opacity: 0.65;
-}
-
-.cartulary-grid-operational-state-content button:focus-visible {
-  outline: var(--ct-component-focus-ring-border);
-  outline-offset: var(--ct-component-focus-ring-offset);
 }
 
 .cartulary-grid-operational-state-plane[data-grid-data-state="empty"],
@@ -350,6 +335,15 @@
   .cartulary-grid-cell-content[data-grid-editing="true"]
   input:focus {
   outline: var(--ct-component-focus-ring-border);
+  outline-offset: calc(-1 * var(--ct-component-focus-ring-offset));
+}
+
+/* The ring of a chip or a button in a cell lies inside the control's own box:
+   outside it, a compact row's cell would cut it (Design §3.9). A selection
+   checkbox is small enough to keep its ring outside. */
+.cartulary-grid
+  :is([role="columnheader"], [role="gridcell"])
+  [data-ct-control]:focus-visible {
   outline-offset: calc(-1 * var(--ct-component-focus-ring-offset));
 }
 

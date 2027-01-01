@@ -67,7 +67,7 @@ export function ImportAssistantFeature({
         lineHeight: `var(--ct-density-${density}-lineHeight)`,
       }}
     >
-      <style>{importControlCss}</style>
+      <style>{importCommandLayoutCss}</style>
       <p
         role="status"
         aria-live="polite"
@@ -340,22 +340,7 @@ export function ImportAssistantFeature({
   );
 }
 
-const importControlCss = `
-.workbook-import-assistant button {
-  box-sizing: border-box;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  font: inherit;
-  color: var(--ct-colors-ink);
-  background: var(--ct-colors-surface-2);
-  border: var(--ct-border-hairline);
-  border-radius: var(--ct-rounded-sm);
-  padding: var(--ct-spacing-xs) var(--ct-spacing-sm);
-}
-.workbook-import-assistant button { justify-self: start; inline-size: fit-content; cursor: pointer; }
-.workbook-import-assistant button:disabled { opacity: 0.65; cursor: default; }
-.workbook-import-assistant :is(button, section[tabindex]):focus-visible {
-  outline: var(--ct-component-focus-ring-border);
-  outline-offset: var(--ct-component-focus-ring-offset);
-}
+// Layout only: a command in a stacked section keeps the width of its label.
+const importCommandLayoutCss = `
+.workbook-import-assistant [data-ct-control="button"] { justify-self: start; }
 `;

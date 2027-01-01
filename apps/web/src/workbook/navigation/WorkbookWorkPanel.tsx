@@ -1,4 +1,7 @@
-import { workbookNavigationStatusTestId } from "@cartulary/ui-contracts";
+import {
+  cartularyTypeRoleStyle,
+  workbookNavigationStatusTestId,
+} from "@cartulary/ui-contracts";
 import {
   type CSSProperties,
   type RefCallback,
@@ -15,10 +18,7 @@ import { Icon } from "../../shared/controls/icons";
 import { MenuButton } from "../../shared/controls/MenuButton";
 import { useWorkbookSecondaryPanel } from "../../shared/WorkbookRecoveryBoundary";
 import { useWorkbookCommand } from "../commands/WorkbookCommands";
-import {
-  workbookFormHeadingStyle,
-  workbookTypography,
-} from "../components/workbookFormStyles";
+import { workbookFormHeadingStyle } from "../components/workbookFormStyles";
 import {
   fixedMenuFrameStyle,
   menuStyle,
@@ -305,7 +305,7 @@ function WorkPinItem({
       {!pin.unavailable ? (
         <div
           id={contextId}
-          style={{ ...workbookTypography("metadata"), ...pinTextStyle }}
+          style={{ ...cartularyTypeRoleStyle("metadata"), ...pinTextStyle }}
         >
           {context}
         </div>
@@ -335,7 +335,7 @@ function WorkPinItem({
             </DisclosureSummary>
             <dl
               style={{
-                ...workbookTypography("metadata"),
+                ...cartularyTypeRoleStyle("metadata"),
                 ...pinTextStyle,
                 marginBlock: "var(--ct-spacing-xs)",
               }}

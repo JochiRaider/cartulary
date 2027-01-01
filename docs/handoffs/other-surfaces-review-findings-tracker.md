@@ -381,7 +381,14 @@ land" WS-38 is one commit on `6f5b33af6`, to which `main` is fast-forwarded;
 it is not pushed. Findings F-133 to F-136 are recorded there. On "Fix F-133
 first" an editor in which nothing changed writes nothing on any surface
 (§11.19). On "Yes, commit and land" it is one commit on `62c8ad0f7`, to which
-`main` is fast-forwarded; it is not pushed. F-134 to F-136 are not planned.
+`main` is fast-forwarded; it is not pushed. On "Yes start ws-39 and fix
+f-134" F-134 is repaired (§11.20), and of WS-39 the five gaps that need no
+unit are built, G-89, G-90 and G-92 to G-94 (§11.21). On "Yes, Adopt OS-38,
+OS-39 and OS-40 into Design as drafted" the three units are adopted (§11.11),
+G-91, G-95 and G-96 are built on them, and the goldens are refreshed once
+(§11.22). On "Yes, commit and land" F-134 and WS-39 are one commit on
+`0467590f6`, to which `main` is fast-forwarded; it is not pushed. F-135 to
+F-139 are not planned.
 
 ## 1. How the walk was done
 
@@ -18813,7 +18820,8 @@ Visible. D-38. After G-87. Built (§11.18), but for one sentence.**
 
 #### Paint and shared parts (WS-39)
 
-**G-89. No scoped stylesheet paints a command (F-103). Removal, visible.**
+**G-89. No scoped stylesheet paints a command (F-103). Removal, visible.
+Built (§11.21).**
 
 - Remediation: the button rules of `ImportAssistantFeature.tsx` and
   `WorkbookPreferencesPanel.tsx` go, the second focus ring and the opacity
@@ -18833,7 +18841,7 @@ Visible. D-38. After G-87. Built (§11.18), but for one sentence.**
   `button` under a scope of its own.
 
 **G-90. One focus ring, on `:focus-visible` (F-104). Structure, visible.
-D-40.**
+D-40. Built (§11.21).**
 
 - Remediation: the shell's `:focus` rule in `AppRoot.tsx` goes. Links and
   focusable places that are no part of the layer take their ring from one
@@ -18855,7 +18863,7 @@ D-40.**
   because the two differ. The accessibility suite passes.
 
 **G-91. A pending command is drawn as loading (F-77). Visible. D-39, unit
-OS-38.**
+OS-38. Built (§11.22).**
 
 - Remediation: a command with `aria-busy="true"` takes the loading row's ink
   and cursor, also while it carries `aria-disabled="true"`. The stylesheet's
@@ -18874,7 +18882,7 @@ OS-38.**
   of an unavailable one, and fails before the change.
 
 **G-92. The overlays of the view bar share one frame (F-97). Structure,
-visible.**
+visible. Built (§11.21).**
 
 - Remediation: the shared frame `menuStyle` states `box-sizing: border-box`.
   The four local statements of it go, and the saved-view action panel uses
@@ -18891,7 +18899,8 @@ visible.**
 - Passes when: a browser check measures every overlay of the bar against the
   token at 1440 and 768 px and fails before the change.
 
-**G-93. The compact type role is taken whole (F-93). Structure, visible.**
+**G-93. The compact type role is taken whole (F-93). Structure, visible.
+Built (§11.21), with the roles of Design's table.**
 
 - Remediation: one helper gives the five members of a type role, and the
   five files use it. `workbookTypography` is that helper; it moves from the
@@ -18914,7 +18923,7 @@ visible.**
   the role alone; it fails before the change.
 
 **G-94. A reference field is named by its group's legend (F-99). Structure,
-visible.**
+visible. Built (§11.21).**
 
 - Remediation: `WorkbookAuthoringReferenceControl` gives its name as the
   legend of its `FieldGroup`, and the `span` and the group's `aria-label`
@@ -18929,7 +18938,7 @@ visible.**
   fails before the change; a query by role and name finds each group.
 
 **G-95. The names of a menu's groups are drawn one way (F-100). Visible.
-D-41, unit OS-39.**
+D-41, unit OS-39. Built (§11.22).**
 
 - Remediation: a group's name inside a menu or a view bar overlay is the
   legend of its group and takes the layer's legend type. The inline style of
@@ -18947,7 +18956,7 @@ D-41, unit OS-39.**
   the layer's legend and fails before the change.
 
 **G-96. A control in a grid cell draws its ring inside its box (F-122).
-Visible. D-42, unit OS-40.**
+Visible. D-42, unit OS-40. Built (§11.22).**
 
 - Remediation: the grid adapter states a negative ring offset for controls
   inside a cell's content, as it does for the active cell and the editor.
@@ -19481,13 +19490,14 @@ to the maintainer. These are added.
 - **Per-slice readiness.** WS-34 is done. Of WS-36, G-73, G-74, G-76 and
   G-77 are built (§11.13), and so are G-75 (§11.14) and G-78 (§11.16). WS-37
   is built whole, G-79 to G-83 (§11.17), and so is WS-38, G-84 to G-88
-  (§11.18). No gap
+  (§11.18), and WS-39, G-89 to G-96 (§11.21 and §11.22). No gap
   waits for a decision. Every later workstream follows the order of §11.5,
   and a gap that names a unit waits for its adoption.
 - **Implementation authorization.** On 2026-12-31 the maintainer started
   WS-34 and then WS-36 with its four repairs that change tests only, G-73,
   G-74, G-76 and G-77, then G-75 and then G-78, and then WS-37 and WS-38, and
-  on 2027-01-01 the repair of F-133. This section authorizes no
+  on 2027-01-01 the repair of F-133, then that of F-134 and WS-39. This section
+  authorizes no
   other change to code, specifications, tests or goldens, and no commit.
 
 ### 11.10 Execution record
@@ -19514,19 +19524,22 @@ to the maintainer. These are added.
 | 2027-01-01 | "Yes, commit and land". | WS-38 is one commit, moved from `8e0f7ffad` onto `6f5b33af6`. Of the files it changes, the eight commits between the two touch three lists only: the workbook's rows, the browser batches and the render index. The first two joined without a conflict, `make generate` wrote the third, and the rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 604 rows of `make test-slice AFFECTED=check`, the two new browser rows and the two clipboard rows that had refused earlier versions of G-88. The browser suites and the visual suite were not repeated there; no golden differs between the two bases. `main` is fast-forwarded to the commit. Nothing is pushed. |
 | 2027-01-01 | "Fix F-133 first". | §11.19. An editor in which nothing changed writes nothing on any surface. The editor frame asks the owner of the draft whether there is an edit, and the shared driver takes an edit back to the saved value as no change unless a write waits for the cell; Timeline's own option for this is gone. The checks failed first, and each of the eighteen parts was switched off once and caught. The 560 affected rows of `make check`, the four browser suites, the 19 further rows of `make ci` that the change reaches and the visual suite pass, with no golden changed. One functional test had asked for the fault and is corrected. The words of F-134 on the other surfaces are corrected. Nothing is committed. |
 | 2027-01-01 | "Yes, commit and land". | The repair of F-133 is one commit, moved from `fe0b826d8` onto `a1777eb32`. Of the files it changes, the four commits between the two touch two lists only: the browser batches and the render index. The first joined without a conflict, `make generate` wrote the second, and the rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 599 rows of `make test-slice AFFECTED=check`, the seven browser rows on leaving a cell, with the new row and `reference_grid_commit` among them, and seven browser rows on Timeline's clipboard. The browser suites and the visual suite were not repeated there; the one golden that differs between the two bases is of Network Analysis. The commit then moved onto `62c8ad0f7`, which changes another thread's tracker only, and no row was repeated for it. `main` is fast-forwarded to the commit. Nothing is pushed. |
+| 2027-01-01 | "Yes start ws-39 and fix f-134". | §11.20 and §11.21. A grid edit waits for the inspector's save of the same record. Of WS-39, five gaps are built: no surface paints a command, one focus ring for the client, one width for the view bar's overlays, type roles taken whole, and a legend for each reference field. Units OS-38 to OS-40 are drafted for approval. The goldens are reviewed and not refreshed: the three waiting gaps change captures too. Nothing is committed. |
+| 2027-01-01 | "Yes, Adopt OS-38, OS-39 and OS-40 into Design as drafted". | §11.22. The three units are Design 0.32.0. A command that waits for its own request is drawn as waiting and not as unavailable, the groups of `More views`, Sort and Filters are named by their visible names in one type, and a control in a grid cell draws its focus ring inside its box; a tag in a cell is no longer cut. WS-39 is built whole. The four browser suites pass, 652 rows, with the 759 affected rows of `make check`. The goldens are refreshed once, 134 of them, each assigned to its gap, and two ordinary visual passes follow. F-139 is recorded. Nothing is committed. |
+| 2027-01-01 | "Yes, commit and land". | F-134 and WS-39 are one commit, moved from `352d39fbc` onto `0467590f6`. The one commit between the two sets a header on every answer under `/api` and touches one file of this change, Appendix J, where both wrote an adoption record; both stand, and the count in the record of OS-38 to OS-40 is the new base's. The rest of the patch is the same. There the lints, the dead-code gate and the source checks pass, and so do the 794 rows of `make test-slice AFFECTED=check` and six browser rows, the five new ones and `control_layer_pointer_states`. The browser suites and the visual suite were not repeated there. `main` is fast-forwarded to the commit. Nothing is pushed. |
 
 ### 11.11 Specification units (WS-35)
 
-OS-49 is drafted below, adopted and applied. OS-50 is drafted below and waits
-for its approval. No other unit is drafted. Each is
+OS-38, OS-39, OS-40 and OS-49 are drafted below, adopted and applied. OS-50 is
+drafted below and waits for its approval. No other unit is drafted. Each is
 drafted as proposed text when its workstream is next, with every passage it
 changes read whole, and is adopted on the maintainer's approval of that unit.
 
 | Unit | Source | Target | State |
 | --- | --- | --- | --- |
-| OS-38 | D-39, G-91 | Design §12.3: a row for `loading + disabled`, and the sentence of §12.2 it rests on | Not drafted. |
-| OS-39 | D-41, G-95 | Design §6.2: "grouped menus" moves from the section heading's row to compact metadata's | Not drafted. |
-| OS-40 | D-42, G-96 | Design §3.9: the ring of a control inside a grid cell | Not drafted. |
+| OS-38 | D-39, G-91 | Design §12.3: a row for `loading + disabled`, and the sentence of §12.2 it rests on | Drafted 2027-01-01, below. **Adopted 2027-01-01** and applied (Design 0.32.0). |
+| OS-39 | D-41, G-95 | Design §6.2: "grouped menus" moves from the section heading's row to compact metadata's | Drafted 2027-01-01, below. **Adopted 2027-01-01** and applied (Design 0.32.0). |
+| OS-40 | D-42, G-96 | Design §3.9: the ring of a control inside a grid cell | Drafted 2027-01-01, below. **Adopted 2027-01-01** and applied (Design 0.32.0). |
 | OS-41 | D-43, D-44, G-98, G-99 | Design §12.5, what a reference field shows; §12.8, where an identifier may stand, and its agreement with §6.2 | Not drafted. |
 | OS-42 | D-46, G-100 | Core 01 REQ-01-725: the filter of a person field, with its criterion in Core 04 | Not drafted. |
 | OS-43 | D-45, G-101 | Core 03 §11.1: what a copied reference gives, and the value the marked table carries | Not drafted. |
@@ -19726,6 +19739,181 @@ Read whole, and no change needed:
   item.
 - **Checked when drafted.** The current text occurs once in Core 03 of this
   worktree.
+
+#### OS-38. Design §12.2 and §12.3: a command that waits for its own request is loading
+
+Drafted 2027-01-01 on the maintainer's "start ws-39". **Adopted 2027-01-01**
+on "Yes, Adopt OS-38, OS-39 and OS-40 into Design as drafted". Decision
+D-39. Gap G-91, finding F-77.
+
+The question. Design has a row for a loading button and one for a disabled
+button. A button that waits for its own request is both: it exposes
+`aria-busy=true`, and `aria-disabled=true` because its activation is blocked.
+The precedence column gives `disabled` 10 and `loading` 20, so the disabled row
+wins and the loading row is never seen. §12.3 has no row for the pair.
+
+**Part a, §12.2, a new paragraph.** Place: after the paragraph that ends "its
+row keeps it `tabbable` for as long as it loads." and before the matrix.
+Current text: none. Proposed text:
+
+> Design contract. A button or icon button that waits for its own request is
+> in `loading`, also while it exposes `aria-disabled=true` for the activation
+> its row blocks. One that is unavailable for another reason is in `disabled`.
+> While both hold, the `loading` row applies until the request ends.
+
+**Part b, §12.3, a new row.** Place: after the row `loading + hover`. Current
+text: none. Proposed text:
+
+```text
+| `loading + disabled` | `loading` | Pending marker. `aria-disabled=true` stays exposed with `aria-busy=true`, and activation stays blocked. |
+```
+
+**Part c, §14.3, a new contrast pair.** Place: after `cp.muted.surface1`.
+Current text: none. Proposed text:
+
+```text
+| `cp.muted.surface2` | `{colors.ink-muted}` | `{colors.surface-2}` | Text | 4.5:1 | Normal | None | Label of a loading button, read-only field text | None; computed from tokens under `D-AC-124` |
+```
+
+**Part d, §18.4, a new criterion.** Proposed text, with the next free number at
+the adoption:
+
+```text
+| `D-AC-124` | §12.2, §12.3 and §14.3 | Component interaction test | A button and an icon button that wait for their own request resolve the foreground of their `loading` row and show the pending marker while they expose `aria-disabled=true`; an unavailable one resolves its `disabled` row; the pair `cp.muted.surface2` meets its ratio. | A waiting command drawn as an unavailable one, or the reverse. |
+```
+
+What the checks found:
+
+- No adopted sentence or row changes. The precedence numbers stay: §12.3 is
+  where a compound is decided, and the two rows keep 10 and 20 for every other
+  comparison.
+- Four passages agree already and stay. §12.2: "A control in `loading` is
+  outside this rule" and "Disabled and loading controls show neither state".
+  §12.4: "Focus, disabled, pending and hover remain distinct", and quiet
+  commands have "distinct hover, focus, unavailable and pending states".
+- Only `button` and `icon_button` have a loading row, so the paragraph names
+  those two. A tab, a menu item and a chip have none, and the layer's
+  `pending` exists for the same two families only.
+- The background and the border of a loading and of a disabled button are the
+  same tokens. The difference is the ink, `ink-muted` against `ink-subtle`:
+  11.76:1 against 6.81:1 on `surface-2`, computed from the tokens. The marker is
+  the cue that does not depend on colour.
+- The cursor is no property of §12.2 and stays the layer's own.
+- `contracts/design/presentation.v2.json` projects §12.3, but the file holds no
+  compound row (searched for `compound` and `loading`), so no member changes.
+  Nothing outside Design names the contrast pairs (searched in contracts,
+  packages, apps and tools).
+- The paragraph was scanned for the excluded words of §2.1, and none occurs.
+
+#### OS-39. Design §6.2 and §12.6: the name of a group in a menu
+
+Drafted 2027-01-01 on the maintainer's "start ws-39". **Adopted 2027-01-01**
+on "Yes, Adopt OS-38, OS-39 and OS-40 into Design as drafted". Decision
+D-41. Gap G-95, finding F-100.
+
+The question. Design's typography table gives "grouped menus" the type of a
+section heading, 16 px, which is larger than the 14 px of the items the name
+stands over. No menu follows it: `More views` writes its names in upper-case
+metadata, the Sort menu takes the legend's type, and Filters uses bold text.
+
+**Part a, §6.2, two rows of the table.** Current text:
+
+```text
+| Inspector section heading | `{typography.section-heading}` | Inspector sections, dialog headings, grouped menus. |
+| Compact metadata | `{typography.compact-metadata}` | Constrained metadata labels, dense status summaries, the label of a field and the legend of a group of fields. |
+```
+
+Proposed text:
+
+```text
+| Inspector section heading | `{typography.section-heading}` | Inspector sections, dialog headings. |
+| Compact metadata | `{typography.compact-metadata}` | Constrained metadata labels, dense status summaries, the label of a field, the legend of a group of fields and the name of a group in a menu. |
+```
+
+**Part b, §12.6, a new paragraph.** Place: at the end of the section, after
+"Menu items that open nested UI MUST state that result in accessible name or
+description." Current text: none. Proposed text:
+
+> Design contract. The name of a group of items in a menu, or of a group of
+> entries in an overlay of the view bar, is the accessible name of that group
+> and uses `{typography.compact-metadata}` in `{colors.ink-muted}`, in the case
+> in which the name is written.
+
+**Part c, §18.5, a new criterion.** Proposed text, with the next free number at
+the adoption:
+
+```text
+| `D-AC-125` | §6.2 and §12.6 | Component type review | In the open `More views` menu, the open Sort menu and the Filters overlay, each group is found by its role and its visible name, and each name resolves the compact metadata role in the muted ink with no change of case. | A group's name in another type or ink, in forced upper case, or visible and not the name of its group. |
+```
+
+What the checks found:
+
+- "grouped menus" stands once in Design and nowhere else in the repository's
+  adopted documents (searched in `docs` and `contracts`).
+- §12.5 already gives the legend of a group of fields this type and ink. A
+  menu's items are no fields, so that sentence does not cover them; the new
+  paragraph says the same for them.
+- The pair of ink and surface is `cp.muted.surface1`, whose contexts name
+  "secondary labels".
+- Two menus and one overlay hold named groups today. The other menus of the
+  layer have none.
+- The heading `Add filter` of the Filters overlay names the overlay itself and
+  not a group in it. The overlay is a dialog, so §6.2 gives that heading the
+  section heading's type, and this unit does not change it. Whether the product
+  follows that is a question for the build of G-95.
+- No token changes, and neither typed projection has a member for the table's
+  last column.
+- The paragraph was scanned for the excluded words of §2.1, and none occurs.
+
+#### OS-40. Design §3.9: the focus ring of a control in a grid cell
+
+Drafted 2027-01-01 on the maintainer's "start ws-39". **Adopted 2027-01-01**
+on "Yes, Adopt OS-38, OS-39 and OS-40 into Design as drafted". Decision
+D-42. Gap G-96, finding F-122.
+
+The question. The ring stands outside the control it marks. A chip in a compact
+row is 20.4 px high and its ring 28.4 px, and the cell shows 23 px, so the cell
+cuts the ring above and below. §3.9 draws the ring of the active cell and of a
+grid's editor inside the cell for this reason and says nothing of the other
+controls in a cell.
+
+**Part a, §3.9, one sentence after another.** Current text:
+
+> Design contract. The active-cell and grid-editor focus indicators are drawn
+> inside the cell's border box and MUST NOT cover a neighbouring cell or row.
+
+Proposed text, the same sentence with two more:
+
+> Design contract. The active-cell and grid-editor focus indicators are drawn
+> inside the cell's border box and MUST NOT cover a neighbouring cell or row.
+> The focus indicator of every other control in a cell MUST lie whole inside
+> the cell's border box in each density mode. A chip and a button in a cell
+> draw it inside their own border box.
+
+**Part b, §18.4, a new criterion.** Proposed text, with the next free number at
+the adoption:
+
+```text
+| `D-AC-126` | §3.9 | Grid focus test | In each density mode the focus indicator of a chip and of the in-cell conflict mark lies inside the visible box of its cell on all four sides and crosses no glyph of the chip's label. | A focus indicator cut by its cell, or drawn over the label. |
+```
+
+What the checks found:
+
+- The first sentence stays as it is. The rest of its paragraph, on the ellipsis,
+  is not touched.
+- A selection checkbox keeps its ring outside its box: the ring of a 13 px box
+  is 21 px high and lies inside the 23 px. This is why the second new sentence
+  names chips and buttons only. The figure is computed and not yet measured.
+- §12.2 states the ring's border and no side on which it is drawn. The token
+  `{components.focus-ring.offset}` is 2 px; the grid already uses it as a
+  negative number for the cell and the editor.
+- §12.5 asks for "a visible focus indicator" of correction controls in a grid
+  cell. The unit agrees with it.
+- The ring is the accent line on the chip's own fill: 10.4:1 to 12.1:1 against
+  the three surfaces a chip can stand on or show, above the 3:1 of
+  `cp.focus.surface`.
+- The two sentences were scanned for the excluded words of §2.1, and none
+  occurs.
 
 ### 11.12 WS-34: the baseline and the traces, 2026-12-31
 
@@ -20262,7 +20450,7 @@ is changed by it.
   is answered, and the edit stays open. Core 03 REQ-03-035 asks for the wait: "A same-record pending
   write MUST NOT be considered safe for dependent dispatch until that committed
   version has been accepted". The inspector's writes already wait for the
-  queue; the queue does not wait for them.
+  queue; the queue does not wait for them. **Fixed in §11.20.**
 - **F-135. The notice of a full queue goes too early.** By reading only: the
   next admitted write of any cell clears the overflow notice, though Core 03
   REQ-03-099 keeps its status action until the refused work is handled. The
@@ -20370,3 +20558,271 @@ rules was switched off once.
 `make check` and `make ci` were not run as a whole. The browser row covers
 four of the surfaces; the other generic ones share Decisions' code. The runs
 above are on `fe0b826d8`; what was run on the base it landed on is in §11.10.
+
+### 11.20 F-134: a grid edit waits for the inspector's save, 2027-01-01
+
+On the maintainer's "Yes start ws-39 and fix f-134". Built and run in the
+worktree `ws29-part-a` on `854e3e832`. No specification, schema or migration
+changes: Core 03 REQ-03-035 already asks for the wait.
+
+**The cause.** An inspector submission is sent outside the autosave queue. It
+waited for the queue's earlier writes of its record, and the queue did not wait
+for it. So a cell edit made while the inspector's save was on its way was sent
+at once on the same row version, and the server answered the second of the two
+with a conflict.
+
+**The repair, in two rules.**
+
+1. **The queue waits.** From the moment a submission has found its record idle
+   until the server answers, the queue's dispatch guard holds a queued write of
+   that record (`WorkbookExplicitPatchOwner.holdsQueuedWrites`). An answer that
+   never came holds it too, until the analyst has recovered the submission. A
+   submission that itself still waits for the queue holds nothing, so the two
+   cannot wait for each other. The queue sends in order, so the writes behind
+   the held one wait with it, as they do for a batch.
+2. **The analyst's own save is no change to review.** When the save is
+   accepted, its value becomes the baseline of the edit that waited and of an
+   open editor's draft, as the queue's own writes and Clear contents already
+   did. The three now share one function. A colleague's change that reached the
+   grid in between is not taken for the analyst's own.
+
+The analyst sees the edit as pending, and then saved. The later edit wins.
+
+**Limits.**
+
+- Hosts, Identities and the generic surfaces do not queue such an edit. They
+  refuse it in words while the inspector's save is unanswered, and the editor
+  keeps the text. That is as before. With the guard in the shared queue the
+  refusal could go and the edit wait there as well; that is a change of its
+  own and is not planned.
+- While the outcome of a save is unknown, every later queued write waits, of
+  other records too. REQ-03-035 and the queue's order give that, and the
+  submission's own command sends it again.
+
+**Checks.** Both new checks failed before the change.
+
+| Run | Result |
+| --- | --- |
+| `f134-before-1`: the new browser row on the old code | The cell turns `conflicted` after the analyst's own later edit |
+| `f134-after-2`: the same row, and the two rows that hold an inspector save while the grid commits | 3 of 3 pass |
+| The new unit test | Passes: answered, refused, unknown and recovered, another record, a submission that waits, and a colleague's change in between |
+| Parts switched off one by one: the guard, its start, the unknown answer, the release, the own baseline, the colleague's change | Each of the six is caught |
+| `f134-affected`, `make test-slice AFFECTED=check` | 449 of 449 rows pass |
+| `make generate`; `make lint` with `CHECK=types`, `frontend` and `frontend-boundary`; `make source-check` with `CHECK=catalog`, `generated` and `schema`; `make frontend-fallow-static`; `make lint-markdown` | Pass |
+
+The browser suites are run once for this repair and WS-39 together (§11.21).
+
+### 11.21 WS-39: paint and shared parts, the five gaps without a unit, 2027-01-01
+
+On the maintainer's "Yes start ws-39 and fix f-134". Built and run in the
+worktree `ws29-part-a` on `854e3e832`, on top of §11.20. G-89, G-90, G-92,
+G-94 and then G-93 are built. G-91, G-95 and G-96 waited for the adoption of
+OS-38, OS-39 and OS-40 and are in §11.22. No specification, schema or
+migration changes.
+
+**G-89, no surface paints a command.** The button rules of the import
+assistant and of the workbook preferences are gone. The assistant keeps one
+rule of layout, on the layer's attribute. By the gap's own criterion two more
+places went with them: the command of a grid's empty, failed or stale state
+was a native `button` with a paint of its own in the grid adapter's
+stylesheet, and is now the layer's secondary command; and the Report
+builder's picker names its entry by class for its drag cursor. The one
+stylesheet that still names `button` gives a focused control room when it is
+scrolled to, inside a grid.
+
+**G-90, one focus ring.** The shell's `:focus` rule is gone. The layer's rule
+now covers any focused place, with no specificity for a place that is no
+control, so a surface can still draw the ring inside an edge. Five exact
+copies of it are deleted. A control pressed by pointer shows no ring, and
+neither does one the program focuses after such a press; one reached by key
+does. Kept are the rules that draw the ring inside an edge or for a place the
+program focuses.
+
+**G-92, one frame.** `menuStyle` states its box, the four local statements of
+it are gone, and the saved-view action panel is the same frame with a wider
+gap. Filters, `Navigation details` and the action panel were 464.4 to 466 px
+wide against 448 px.
+
+**G-94, a legend.** Both controls that hold selected references, the one of
+the create forms and the one of records created from a source, name their
+group by its legend.
+
+**G-93, type roles whole.** `cartularyTypeRoleStyle` and
+`cartularyTypeRoleCssText` give the five members of a role, and the 25 users
+of `workbookTypography` and the five files take it from there.
+
+**Where the build differs from the gaps' text.**
+
+- G-89: the import assistant has no primary command, so the check compares its
+  secondary and unavailable ones.
+- G-90: the workbook and deployment administration did not differ. Both stand
+  inside the element that carried the `:focus` rule. The check asserts the
+  rule in both.
+- G-92: three overlays were too wide, not four.
+- G-93: the helper is in `packages/ui-contracts` and not in `shared`, because
+  the control layer held a second one of its own. By the table of Design §6.2
+  a timestamp and a count are `metadata` and a message is `ui`, so the
+  drawer's record line and the mapping's sample line take the first and the
+  message of a missing file the second. Table headings, captions, the
+  picker's texts and the presence marks are compact metadata. Two people's
+  initials in a cell stand half a digit apart, where the mono family's box had
+  kept them apart.
+- G-94: the gap says both that the `aria-label` goes and that the accessible
+  name stays. The legend shows the field's name and carries the words
+  "selected references" for assistive technology only, which tell the group
+  from the candidates of the same field. A compact control shows no name and
+  hides the whole legend.
+
+**What the checks needed.** Browser tests asked for the ring after moving
+focus by script behind a click. The browser grants visible focus after a key,
+so `expectVisibleFocus` and one geometry helper press Shift first. Before
+that, 20 accessibility rows failed, a few of them because the new paint check
+then compared typeface too, and three rows of the other suites.
+
+**Goldens: reviewed here, refreshed in §11.22.** 127 captures in 32 rows differ. Each
+difference has its gap but one.
+
+| Gap | Captures |
+| --- | --- |
+| G-90 alone: a ring that followed a pointer press | 78, and `report-builder-dimmed-copy` |
+| G-93: table headings and captions, the drawer, presence marks, the chooser's message | 23 |
+| G-89: the command of a grid's empty, failed or stale state | 12 |
+| G-94: the legend, and the content below it higher by its smaller line | 10 |
+| G-92: the action panel and Filters | 2 |
+| G-83 of WS-37: the drawn mark of `Return options`, too small a difference to fail until now | `decision-supersession-review-narrow`, with a ring of G-90 |
+
+The refresh waited for G-91, G-95 and G-96, as the plan asks for one.
+
+**Checks.** Each new check failed on the old code.
+
+| Run | Result |
+| --- | --- |
+| `ws39-before-bars`, `ws39-before-ring`, `ws39-before-import`; the legend's unit check; the type role's check | Each fails as intended: 466 and 464.4 px over 448; a ring after a press; another face, weight and corner; no legend; 14 places |
+| `ws39-mut-ring`: the layer's rule without the places outside it | Caught: a link shows the browser's own ring |
+| `ws39-v2-accessibility`; `ws39-v2-support` | 61 of 61 and 16 of 16 rows pass |
+| `ws39-v2-stateful`; `ws39-v2-functional` | 79 of 80 and 491 of 493 rows pass. The three ask for a ring after a click; `ws39-fix-imports` and `ws39-fix-nf` pass with the tests corrected |
+| `ws39-v3-visual`, without an update | 28 of 60 rows pass; the others are the captures above |
+| `ws39-affected`, `make test-slice AFFECTED=check` over F-134 and WS-39 together | 759 of 759 rows pass |
+| `make generate`; `make lint` with `CHECK=types`, `frontend`, `frontend-boundary` and `scripts`; `make source-check` with `CHECK=catalog`, `generated` and `schema`; `make frontend-fallow-static`; `make lint-markdown` | Pass |
+
+**Limits.**
+
+- The accessibility, stateful, support and functional suites ran before the
+  last changes: three texts took another role, the presence marks a wider
+  gap, and the picker's cursor rule another selector. The affected rows and
+  the visual suite ran after them, and all four suites again in §11.22.
+- The old rule of the preferences is not caught when it is put back. Nothing
+  it stated still reached an unfocused command.
+- The page-wide check compares paint. Corners and typeface are compared only
+  in the import assistant, because elsewhere a command can be a title or a
+  record's name.
+- The affected rows that only `make ci` holds ran where they are browser rows,
+  and not otherwise. `make check` and `make ci` did not run.
+
+**Seen and left.**
+
+- **F-137. Other type roles are taken in part.** By a scan of the sources, 44
+  places name some members of the roles `ui`, `mono`, `section-heading`,
+  `metadata`, `surface-title` and `accessible-reading` and not all. G-93 takes
+  the compact role only.
+- **F-138. Three more names of a field are a `span` over their control.**
+  `RelatedEvidenceReferenceControl.tsx`, `NoteSourceControl.tsx` and the
+  `Owner` of `CoordinationWorkflowBindings.tsx`. The first two show a name
+  and its value in one line.
+
+### 11.22 WS-39: the three gaps with a unit, and the refresh, 2027-01-01
+
+On the maintainer's "Yes, Adopt OS-38, OS-39 and OS-40 into Design as
+drafted". The units are Design 0.32.0. G-91, G-95 and G-96 are built on them
+in the worktree `ws29-part-a`, on `352d39fbc` and on top of §11.20 and
+§11.21. With them WS-39 is built whole. No schema or migration changes.
+
+**G-91, a waiting command is drawn as loading.** The layer's loading rules
+stand after its disabled ones, and every rule weighs the same, so the later
+one holds. They name the two families that have a loading row, the button and
+the icon button; no other control of the layer can be marked busy. A waiting
+quiet command shows the box of `button.loading`, as §12.2's row says, where
+an unavailable one shows none.
+
+**G-95, the names of a menu's groups.** Each group of `More views` and of
+Filters is named by its legend, which has the layer's type and ink. The
+upper-case style of `More views` is gone, and so are the `aria-label` that
+repeated each name and the three `strong` elements of Filters, whose lists
+had no role. Sort was built this way already.
+
+**G-96, the ring of a control in a cell.** One rule of the grid adapter draws
+the ring of every control of the layer in a cell inside the control's box. A
+tag in a cell takes its height from its line, as a mention does. Its box was
+20.4 px high in the 19 px a compact row gives its list, so the cell cut the
+chip itself and not only its ring. A tag in the Inspector keeps its padding.
+
+**What was measured.** At the compact density, before and after:
+
+| Control | Box | Ring to the cell's visible edge, before | After |
+| --- | --- | --- | --- |
+| A tag | 20.4 px high, now 16.4 | 4.7 px outside | Inside |
+| A mention, `+2` and `Add` | 16.4 px | 2.7 to 4 px outside | Inside |
+| The conflict mark | 20.4 px | 2.7 px outside | Inside |
+| The two buttons of the new row | 22.4 px | 3.7 px outside | Inside |
+| A selection checkbox, ring outside its box | 13 px | 0.8 px inside | 0.8 px inside |
+
+The last row confirms the figure OS-40 had computed only.
+
+**Forced colours.** With the browser's forced colours on, the ring of a chip,
+of a button in a cell and in the view bar, of a tab and of a checkbox stays a
+solid outline of 2 px in the system's colour, whole in its place. Design §3.8
+claims no profile for that mode, so there is no check.
+
+**Where the build differs from the gaps' text.**
+
+- G-91: the disabled rule does not leave a busy control out; the loading rule
+  stands after it. The layer's order already decides between its states.
+- G-95: Filters has three named lists and not two, and the legend keeps the
+  inset of the items below it in `More views`.
+- G-96: the tag's height is part of the repair. The criterion asks for the
+  whole ring inside the cell, and the cell cut the tag itself.
+
+**Goldens: refreshed once.** 134 of 279. 128 captures failed: the 127 of
+§11.21 and `workbook-more-views-menu`. A second run with every fresh picture
+kept compared the other 151 with their goldens and found six that pass while
+they show what the product no longer draws; the refresh names them.
+
+| Gap | Captures, beyond the table of §11.21 |
+| --- | --- |
+| G-91 | The commands that wait in seven captures, all in that table already. Named: `account-settings-profile-pending`, `incident-create-pending` |
+| G-95 | `workbook-more-views-menu`; the lists in `workbook-view-bar-filter-editing-overflow` |
+| G-96, the tag | Named: `entity-mention-chip-states`, `record-relationships-mention-chips`. The old pictures show a tag cut above and below at the default density too |
+| G-83 of WS-37, the drawn mark of `Return options` | Named: `workbook-view-bar-maximum-pressure-compact` and `-narrow` |
+
+Each new golden equals the picture that was reviewed; three differ from it by
+two or three pixels. Seven more captures differ from their golden by 1 to 13
+faint pixels, which is the drawing's own variation, and were left.
+
+**Checks.** Each new check failed on the old code.
+
+| Run | Result |
+| --- | --- |
+| `ws39b-before-ct`, `ws39b-before-wb`, `ws39b-before-ring`; the unit check of Filters' lists | Each fails as intended: the disabled ink and cursor on a waiting button; upper case, another weight and ink; the rings of the table above; no group of that name |
+| `ws39b-after-wb` with the ring rule and without the tag's height | Caught: 0.7 px of the tag's ring outside |
+| `ws39b-after-ring`, `ws39b-ring-2`; `ws39b-ct-1` and `-2`; the two new rows | Pass |
+| `ws39b-after-ct` | The waiting states pass and the row fails later, at F-136. The three later runs of the row pass |
+| `ws39-v4-accessibility`, `-support`, `-stateful`, `-functional`, over the whole workstream and F-134 | 61 of 61, 16 of 16, 80 of 80 and 495 of 495 rows pass |
+| `ws39-affected-2`, `make test-slice AFFECTED=check` | 759 of 759 rows pass |
+| `ws39-v4-visual` and `ws39-probe-visual`, without an update; `ws39-update` | 27 of 60 rows pass and the others are the captures above; the refresh passes |
+| `ws39-pass1-visual`, `ws39-pass2-visual` | 60 of 60 rows pass, twice |
+| `make generate`; `make lint` with `CHECK=types`, `frontend`, `frontend-boundary` and `scripts`; `make source-check` with `CHECK=catalog`, `generated` and `schema`; `make frontend-fallow-static`; `make lint-markdown` | Pass |
+
+**Limits.**
+
+- The rows that only `make ci` holds ran where they are browser rows, and not
+  otherwise. `make check` and `make ci` did not run as a whole.
+- The ring check looks at Timeline's grid, which has every kind of control a
+  cell holds today. The rule is the grid adapter's, so the other surfaces and
+  Network Analysis have it too.
+
+**Seen and left.**
+
+- **F-139. The view bar's dialogs draw their titles as plain bold text.**
+  Design §6.2 gives a dialog heading the section heading's role. The titles of
+  Filters and of the saved-view action panel are a `strong` of 14 px. OS-39
+  speaks of the groups inside a dialog and not of its title.

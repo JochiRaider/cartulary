@@ -8,11 +8,14 @@ import {
   cartularyFileChooserAttribute,
   cartularyPicturePartAttributes,
   cartularyPicturePartKinds,
+  deploymentAdminTestId,
+  workbookColumnsMenuTriggerTestId,
   workbookShellReadyTestId,
 } from "@cartulary/ui-contracts";
 import { timelineViewSchemaId } from "@cartulary/view-contracts";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { DeploymentAdministration } from "./pages/deploymentAdministration";
 import { createIncident } from "./support/incidents/fixtures";
 import { uniqueIncidentKey } from "./support/runtime/fixtureIdentity";
 import { viewportSettlesAt } from "./support/runtime/viewportLayout";
@@ -208,6 +211,7 @@ const controls = families.flatMap((family) =>
     )[tone];
     if (!expected) throw new Error(`No contract for ${family}.${tone}`);
     return {
+      family,
       id: `${family}.${tone}`,
       attributes: Object.entries(cartularyControlAttributes(family, tone))
         .map(([name, value]) => `${name}="${value}"`)
@@ -220,7 +224,16 @@ const blocked = [
   ["disabled", "disabled"],
   ["aria-disabled", 'aria-disabled="true"'],
   ["loading", 'aria-busy="true"'],
+  // A command that waits for its own request exposes both (Design §12.3).
+  ["waiting", 'aria-busy="true" aria-disabled="true"'],
 ] as const;
+// Only these two families have a `loading` row in Design §12.2.
+const loadingRows: {
+  readonly [Family in CartularyControlFamily]?: Paint;
+} = {
+  button: paint("--ct-colors-surface-2", "--ct-colors-ink-muted"),
+  icon_button: paint("transparent", "--ct-colors-ink-muted"),
+};
 
 async function mountControls(page: Page) {
   const html = controls
@@ -350,7 +363,7 @@ test("Every control family and tone takes its hover and pressed paint from the t
   await mountControls(page);
   await page.mouse.move(4, 4);
 
-  for (const { id, expected } of controls) {
+  for (const { id, family, expected } of controls) {
     await expect.poll(() => shown(page, id), id).toEqual(expected.rest);
     // Each pointer state differs from rest, in background or in foreground.
     expect(expected.hover, `${id} hover`).not.toEqual(expected.rest);
@@ -361,6 +374,31 @@ test("Every control family and tone takes its hover and pressed paint from the t
         .toEqual(expected[state]),
     );
     await expect.poll(() => shown(page, id), id).toEqual(expected.rest);
+
+    // Waiting wins over unavailable where the family can wait, and its marker
+    // is drawn. Another family has no such row and stays unavailable.
+    const waits = loadingRows[family];
+    const state = (name: string) =>
+      control(page, `${id}.${name}`).evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          background: style.backgroundColor,
+          color: style.color,
+          cursor: style.cursor,
+          marker: getComputedStyle(element, "::before").content !== "none",
+        };
+      });
+    const unavailable = await state("aria-disabled");
+    expect(unavailable, `${id} unavailable`).toMatchObject({
+      color: colour("--ct-colors-ink-subtle"),
+      cursor: "not-allowed",
+      marker: false,
+    });
+    expect(await state("waiting"), `${id} waiting`).toEqual(
+      waits === undefined
+        ? unavailable
+        : { ...waits, cursor: "progress", marker: true },
+    );
 
     for (const [name] of blocked) {
       const twin = `${id}.${name}`;
@@ -568,5 +606,83 @@ test("Every control family and tone takes its hover and pressed paint from the t
   expect(reduced).toBeGreaterThan(0);
   expect(reduced).toBeLessThanOrEqual(
     milliseconds("--ct-motion-duration-reduced-max"),
+  );
+});
+
+test("A control shows its focus ring after a key and none after a pointer press, in the workbook and in deployment administration", async ({
+  page,
+}) => {
+  const ring = `2px solid ${colour("--ct-colors-hairline-focus")}`;
+  const outline = (target: Locator) =>
+    target.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return style.outlineStyle === "none"
+        ? "none"
+        : `${style.outlineWidth} ${style.outlineStyle} ${style.outlineColor}`;
+    });
+  // A press that leaves before its release gives focus and runs no command.
+  const pressOnly = async (target: Locator) => {
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    if (!box) throw new Error("the control is not rendered");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(1, 1);
+    await page.mouse.up();
+    await expect(target).toBeFocused();
+  };
+  const byKey = async (target: Locator) => {
+    await page.keyboard.press("Shift+Tab");
+    await expect(target).not.toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(target).toBeFocused();
+  };
+  const expectRingByKeyOnly = async (name: string, target: Locator) => {
+    await pressOnly(target);
+    expect(await outline(target), `${name} after a press`).toBe("none");
+    await byKey(target);
+    expect(await outline(target), `${name} after a key`).toBe(ring);
+  };
+
+  await viewportSettlesAt(page, { width: 1280, height: 900 });
+  const incident = await createIncident(
+    page,
+    uniqueIncidentKey("FOCUS-RING"),
+    "Focus ring by key and by pointer",
+  );
+  await page.goto(
+    `/?incident_id=${incident}&view_schema_id=${timelineViewSchemaId}`,
+  );
+  await expect(page.getByTestId(workbookShellReadyTestId())).toBeVisible();
+  await expectRingByKeyOnly(
+    "a workbook command",
+    page.getByTestId(workbookColumnsMenuTriggerTestId(timelineViewSchemaId)),
+  );
+
+  // A focused place that is no control of the layer takes the same ring from
+  // the one rule beside the layer's.
+  await page.evaluate(() => {
+    const places = document.createElement("section");
+    places.setAttribute("aria-label", "Places outside the layer");
+    places.style.cssText =
+      "position:fixed;inset-block-start:0;inset-inline-start:0;z-index:2147483000;display:grid;gap:12px;padding:16px;background:var(--ct-colors-surface-1)";
+    places.innerHTML =
+      '<button type="button">before</button><a href="#place">link</a><details><summary>summary</summary></details><div role="region" aria-label="scrollport" tabindex="0">region</div>';
+    document.querySelector("main.cartulary-shell")?.append(places);
+  });
+  const places = page.getByRole("region", { name: "Places outside the layer" });
+  await expectRingByKeyOnly("a link", places.getByRole("link"));
+  await expectRingByKeyOnly("a summary", places.locator("summary"));
+  await expectRingByKeyOnly(
+    "a region",
+    places.getByRole("region", { name: "scrollport" }),
+  );
+
+  const administration = new DeploymentAdministration(page);
+  await page.goto("/deployment-administration");
+  await administration.selectPanel("deployment-users");
+  await expectRingByKeyOnly(
+    "an administration command",
+    page.getByTestId(deploymentAdminTestId("create-user")),
   );
 });

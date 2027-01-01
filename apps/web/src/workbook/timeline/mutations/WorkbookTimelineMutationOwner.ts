@@ -404,6 +404,7 @@ export class WorkbookTimelineMutationOwner {
         this.batchSources.delete(attempt.id);
         this.driver.acceptBatchPredecessor(receipt, attempt);
       },
+      acceptPredecessor: this.driver.acceptPredecessor,
     });
     if (!registration.accepted)
       throw new Error("Timeline mutation owner is already registered.");

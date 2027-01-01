@@ -4,6 +4,7 @@ import {
 } from "@cartulary/grid-adapter";
 import {
   cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
   genericEditSubmitTestId,
 } from "@cartulary/ui-contracts";
 import type {
@@ -22,7 +23,6 @@ import {
 } from "react";
 import { Button, FieldGroup, IconButton } from "../../shared/controls/controls";
 import { Icon } from "../../shared/controls/icons";
-import { workbookTypography } from "../components/workbookFormStyles";
 import type { WorkbookQueryRow } from "../query/WorkbookQueryRow";
 import {
   revealWorkbookInspectorField,
@@ -559,7 +559,7 @@ export function WorkbookInspectorDetails({
 }
 
 const labelStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink-muted)",
   minInlineSize: 0,
   overflowWrap: "anywhere",
@@ -627,7 +627,7 @@ const unsavedHeadStyle = {
   minInlineSize: 0,
 } satisfies CSSProperties;
 const unsavedTitleStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink)",
   fontWeight: "var(--ct-typography-section-heading-fontWeight)",
   flex: "1 1 8rem",
@@ -635,11 +635,11 @@ const unsavedTitleStyle = {
   overflowWrap: "anywhere",
 } satisfies CSSProperties;
 const acceptedStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   minInlineSize: 0,
 } satisfies CSSProperties;
 const retentionStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink-muted)",
   margin: 0,
 } satisfies CSSProperties;

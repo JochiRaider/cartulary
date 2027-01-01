@@ -1,5 +1,5 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import type { MenuSurfaceStyle } from "../../shared/controls/controls";
-import { workbookTypography } from "../components/workbookFormStyles";
 import { statusStripControlBlockSize } from "../utils/workbookStyles";
 
 export const panelStyle = {
@@ -70,7 +70,7 @@ export const shellTopBarActionsStyle = {
 // Design §7.1: in the incident bar, lifecycle state and presence are
 // information. They take the metadata role and no control chrome.
 export const shellTopBarInformationStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   flex: "0 0 auto",
   whiteSpace: "nowrap" as const,
 };

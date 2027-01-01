@@ -654,6 +654,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "web.design.browser.focus_ring_by_key",
+      "owner_id": "web.design",
+      "family_id": "web.design.browser",
+      "collaborator_ids": [
+        "harness.browser",
+        "package.ui"
+      ],
+      "verification_ids": [
+        "web.design.verification.readiness_direction"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/control-states.spec.ts",
+        "project_id": "chromium",
+        "stage": "webserver_backed",
+        "scenario_ids": [
+          "scenario_focus_ring_by_key"
+        ],
+        "titles": [
+          "A control shows its focus ring after a key and none after a pointer press, in the workbook and in deployment administration"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "default",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "web.design.browser.incident_import_action_access_hardening",
       "owner_id": "web.design",
       "family_id": "web.design.browser",

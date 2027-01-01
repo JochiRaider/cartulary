@@ -594,6 +594,7 @@
         "apps/web/src/shared/publicErrorPresentation.node.test.ts",
         "apps/web/src/shared/publicErrorPresentation.ts",
         "apps/web/src/shared/sheetRef.ts",
+        "apps/web/src/shared/typeRole.node.test.ts",
         "apps/web/src/shared/useRegisteredOverlayNavigation.test.tsx",
         "apps/web/src/shared/useRegisteredOverlayNavigation.ts",
         "apps/web/src/shared/useTransientMessageController.test.tsx",

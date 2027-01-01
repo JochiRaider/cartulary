@@ -1,5 +1,6 @@
 import {
   cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
   gridCellEditorControlClassName,
   gridCellEditorIndicatorClassName,
 } from "@cartulary/ui-contracts";
@@ -24,7 +25,6 @@ import {
   type GenericMutationControlSurface,
   resolveGenericMutationControl,
 } from "./genericMutationControlModel";
-import { workbookTypography } from "./workbookFormStyles";
 
 type GenericMutationControlRef = RefCallback<
   HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement
@@ -408,7 +408,7 @@ function fieldBox(
 // A listbox or a checkbox fills its cell; it shows no line of text to hold
 // in place.
 const gridListboxStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   boxSizing: "border-box",
   display: "block",
   minWidth: 0,

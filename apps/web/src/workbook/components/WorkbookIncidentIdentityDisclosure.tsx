@@ -88,8 +88,6 @@ export function WorkbookIncidentIdentityDisclosure({
           aria-label="Incident identity"
           style={{
             ...menuStyle,
-            // Padding stays inside the viewport-bounded inline size.
-            boxSizing: "border-box",
             padding: "var(--ct-spacing-md)",
             overflowWrap: "anywhere",
           }}

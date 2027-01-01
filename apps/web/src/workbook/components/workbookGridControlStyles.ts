@@ -39,7 +39,10 @@ export const stackedLabelStyle = {
   fontSize: "0.82rem",
 } satisfies CSSProperties;
 
+// The frame of every overlay of the view bar. Its border and padding lie
+// inside the width that the token names as the most an overlay takes.
 export const menuStyle = {
+  boxSizing: "border-box" as const,
   color: "inherit",
   position: "absolute" as const,
   zIndex: 20,

@@ -1,3 +1,5 @@
+import { cartularyTypeRoleCssText } from "@cartulary/ui-contracts";
+
 /**
  * The one presentation of a hand-built table: a list of records that is read
  * and not edited in place. A table takes it by class, and the application
@@ -34,14 +36,12 @@ export const dataTableCssText = `
 }
 :where(.${dataTableClassName}) :where(thead th) {
   color: var(--ct-colors-ink-muted);
-  font-size: var(--ct-typography-compact-metadata-fontSize);
-  font-weight: var(--ct-typography-compact-metadata-fontWeight);
-  line-height: var(--ct-typography-compact-metadata-lineHeight);
+${cartularyTypeRoleCssText("compact-metadata")}
   vertical-align: bottom;
 }
 :where(.${dataTableClassName}) :where(caption) {
   padding-block: var(--ct-spacing-sm);
-  font-weight: var(--ct-typography-compact-metadata-fontWeight);
+${cartularyTypeRoleCssText("compact-metadata")}
   text-align: start;
 }
 :where(.${dataTableTechnicalCellClassName}) {

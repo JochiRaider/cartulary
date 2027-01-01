@@ -13,6 +13,7 @@ import type {
   WorkbookAuthoringReadPort,
   WorkbookAuthoringSelection,
 } from "../ports/WorkbookAuthoringReadPort";
+import { visuallyHiddenStyle } from "../utils/workbookStyles";
 import { useSelectedReferenceRemovalFocus } from "./useSelectedReferenceRemovalFocus";
 import { WorkbookAuthoringReferencePicker } from "./WorkbookAuthoringReferencePicker";
 import { workbookReferenceIdentityStyle } from "./workbookFormStyles";
@@ -114,12 +115,14 @@ export function WorkbookAuthoringReferenceControl(props: Props) {
   return (
     <FieldGroup
       ref={group}
-      aria-label={`${props.label} selected references`}
       data-reference-focus-fallback
       tabIndex={-1}
       style={groupStyle}
     >
-      {!props.compact ? <span>{props.label}</span> : null}
+      <legend style={props.compact ? visuallyHiddenStyle : undefined}>
+        {props.label}{" "}
+        <span style={visuallyHiddenStyle}>selected references</span>
+      </legend>
       {props.compact ? null : props.selected.length ? (
         <ul style={{ margin: 0, paddingInlineStart: "var(--ct-spacing-lg)" }}>
           {props.selected.map((item) => (

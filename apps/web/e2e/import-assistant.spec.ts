@@ -27,6 +27,8 @@ import {
 import type { Page, Route, TestInfo } from "@playwright/test";
 import { admitIRCorpus } from "../../../tools/harness/fixtures/ir-incident.mjs";
 import { expect, test } from "./fixtures";
+import { expectCommandPaintFromControlLayer } from "./support/accessibility/assertions";
+import { expectVisibleFocus } from "./support/accessibility/keyboard";
 import { csrfHeaders } from "./support/auth/browserSession";
 import { authHeadersForStorageState } from "./support/auth/storageState";
 import { createIncident } from "./support/incidents/fixtures";
@@ -651,6 +653,7 @@ test("Workbook Import Assistant discovers, maps, selects, applies, and navigates
     name: "Upload and discover",
   });
   await expect(upload).toBeEnabled();
+  await expectCommandPaintFromControlLayer(page, { boxAndFace: true });
   await upload.click();
   await expect(source).toBeFocused();
   await expect(source).toHaveAttribute("aria-invalid", "true");
@@ -675,6 +678,15 @@ test("Workbook Import Assistant discovers, maps, selects, applies, and navigates
   await expect(previewRows.nth(0).getByRole("cell")).toHaveCount(2);
   await expect(previewRows.nth(1).getByRole("cell")).toHaveCount(1);
   await expect(previewRows.nth(1).getByRole("cell")).toHaveText(shortSummary);
+  // With a unit to review the panel holds available and unavailable
+  // commands, and each takes its paint from the layer alone.
+  await expect(
+    assistant.locator('button[data-ct-tone="secondary"]:enabled').first(),
+  ).toBeVisible();
+  await expect(
+    assistant.locator('button:is(:disabled, [aria-disabled="true"])').first(),
+  ).toBeVisible();
+  await expectCommandPaintFromControlLayer(page, { boxAndFace: true });
   await assistant
     .getByRole("button", { name: "Approve mapping and select" })
     .click();
@@ -787,13 +799,7 @@ test("Workbook Import Assistant contains long mapping content in every workbook 
       const approve = assistant.getByRole("button", {
         name: "Approve mapping and select",
       });
-      await approve.focus();
-      await expect(approve).toBeFocused();
-      expect(
-        await approve.evaluate(
-          (element) => getComputedStyle(element).outlineStyle,
-        ),
-      ).not.toBe("none");
+      await expectVisibleFocus(approve);
       await page.screenshot({
         path: testInfo.outputPath(`import-${density}-narrow.png`),
       });

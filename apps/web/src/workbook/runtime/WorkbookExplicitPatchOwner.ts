@@ -224,6 +224,8 @@ export class WorkbookExplicitPatchOwner {
     readonly ExplicitPatchContribution[]
   >();
   private readonly running = new Set<string>();
+  /** Patches that found no earlier write of their record to wait for. */
+  private readonly coordinated = new Set<string>();
   private readonly rows = new Map<string, WorkbookQueryRow>();
   private readonly versions = new Map<string, number>();
   private readonly listeners = new Set<() => void>();
@@ -260,6 +262,13 @@ export class WorkbookExplicitPatchOwner {
       settle?(id: string): void;
       registerConflict(input: WorkbookConflictRegistration): void;
       accepted(row: WorkbookQueryRow): void;
+      /** The server accepted the patch's values over those of its baseline. */
+      acknowledged?(
+        intent: ExplicitPatchIntent,
+        accepted: WorkbookQueryRow,
+      ): void;
+      /** A patch no longer holds its record's queued writes. */
+      released?(): void;
       readonly readScope?: WorkbookReadScopeSource;
     },
     private readonly timeoutMs = 30_000,
@@ -325,6 +334,7 @@ export class WorkbookExplicitPatchOwner {
     this.entries.clear();
     this.attempts.clear();
     this.contributions.clear();
+    this.coordinated.clear();
     this.rows.clear();
     this.versions.clear();
     this.emit();
@@ -449,6 +459,25 @@ export class WorkbookExplicitPatchOwner {
       ? "pending"
       : "settled";
   }
+  /** The record is idle for this patch, which from here waits for no write. */
+  markCoordinated(id: string) {
+    if (this.entries.has(id)) this.coordinated.add(id);
+  }
+  /**
+   * Whether a queued write of the record waits for a patch: the committed
+   * version it builds on is known only once the server has answered
+   * (REQ-03-035), which an uncertain patch still waits for. A patch that
+   * itself waits for the queue holds nothing, so neither waits for the other.
+   */
+  holdsQueuedWrites(recordId: string): boolean {
+    return [...this.entries.values()].some(
+      (entry) =>
+        entry.intent.baseline.record_id === recordId && this.holds(entry),
+    );
+  }
+  private holds(entry: ExplicitPatchOperation): boolean {
+    return this.coordinated.has(entry.id) && unsettledPhases.has(entry.phase);
+  }
   /** Admitted writes awaiting settlement; excludes acknowledged refresh reads. */
   get unsettledMutationCount() {
     return [...this.entries.values()].filter(
@@ -459,8 +488,11 @@ export class WorkbookExplicitPatchOwner {
     const current = this.entries.get(id);
     if (current && !this.retired) {
       this.noticeRevisions.set(id, (this.noticeRevisions.get(id) ?? 0) + 1);
-      this.entries.set(id, { ...current, ...update });
+      const next = { ...current, ...update };
+      this.entries.set(id, next);
       this.emit();
+      if (this.holds(current) && !this.holds(next))
+        this.boundaries.released?.();
     }
   }
   private reject(id: string, message: string) {
@@ -708,6 +740,7 @@ export class WorkbookExplicitPatchOwner {
     });
     this.boundaries.settle?.(id);
     this.observeReceipt(receipt);
+    this.boundaries.acknowledged?.(entry.intent, receipt.row);
     const accepted = this.entries.get(id);
     if (accepted)
       for (const contribution of this.contributions.get(id) ?? [])
@@ -808,6 +841,7 @@ export class WorkbookExplicitPatchOwner {
       this.entries.delete(id);
       this.attempts.delete(id);
       this.contributions.delete(id);
+      this.coordinated.delete(id);
       this.noticeRevisions.delete(id);
       this.recoveryAttempts.delete(id);
       this.emit();

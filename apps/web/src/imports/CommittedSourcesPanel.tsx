@@ -1,3 +1,4 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import { useEffect, useRef, useState } from "react";
 import { boundedRead } from "../services/asyncObservation";
 import {
@@ -20,7 +21,6 @@ import {
   workbookFormHeadingStyle,
   workbookFormMessageStyle,
   workbookReferenceIdentityStyle,
-  workbookTypography,
 } from "../workbook/components/workbookFormStyles";
 
 type SourceSummary =
@@ -373,7 +373,7 @@ function SourceDetails({
           <div key={label}>
             <dt
               style={{
-                ...workbookTypography("metadata"),
+                ...cartularyTypeRoleStyle("metadata"),
                 color: "var(--ct-colors-ink-muted)",
               }}
             >
@@ -387,7 +387,9 @@ function SourceDetails({
       </dl>
       <details>
         <DisclosureSummary>Approved mapping</DisclosureSummary>
-        <pre style={{ ...workbookTypography("mono"), whiteSpace: "pre-wrap" }}>
+        <pre
+          style={{ ...cartularyTypeRoleStyle("mono"), whiteSpace: "pre-wrap" }}
+        >
           {JSON.stringify(source.approved_mapping, null, 2)}
         </pre>
       </details>

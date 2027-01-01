@@ -299,7 +299,6 @@ export function WorkbookReferenceControl(props: Props) {
             margin: 0,
             overflow: "auto",
             width: "min(30rem, 100vw)",
-            boxSizing: "border-box",
             color: "var(--ct-colors-ink)",
           }}
           onToggle={(event) => {

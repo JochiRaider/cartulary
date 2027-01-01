@@ -571,6 +571,7 @@ export class WorkbookMutationRuntime {
       rememberClientTransaction: (id) => this.rememberClientTransaction(id),
       resolveSocketClientTxn: (id) => this.resolveSocketClientTxn(id),
       registerConflict: (input) => this.registerConflict(input),
+      requestDrain: () => this.requestDrain(),
     });
     this.evidenceAttachments = features.evidenceAttachments;
     this.timelineFiles = features.timelineFiles;
@@ -633,8 +634,11 @@ export class WorkbookMutationRuntime {
         retire: () => this.timelineMutationOwner?.retire(),
       },
     });
-    this.pendingRuntime.model.setDispatchGuard((unit) =>
-      this.batches.allowsPending(unit),
+    this.pendingRuntime.model.setDispatchGuard(
+      (unit) =>
+        this.batches.allowsPending(unit) &&
+        (unit.recordId === null ||
+          !this.explicitPatches.holdsQueuedWrites(unit.recordId)),
     );
     this.managedPatches = createWorkbookManagedPatchDriver({
       clock: dependencies.clock,
@@ -925,6 +929,12 @@ export class WorkbookMutationRuntime {
                 this.decisionSupersession.latestVersion(recordId) ?? 0,
                 this.indicatorRecords.latestVersion(recordId) ?? 0,
               ),
+            },
+            accept: () => {
+              if (reservation?.explicitPatchId)
+                this.explicitPatches.markCoordinated(
+                  reservation.explicitPatchId,
+                );
             },
           };
         }

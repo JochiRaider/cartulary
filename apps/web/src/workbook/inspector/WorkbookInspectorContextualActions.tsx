@@ -1,3 +1,4 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import type {
   InspectorConfig,
   InspectorDisabledCondition,
@@ -5,7 +6,6 @@ import type {
 import { type CSSProperties, type ReactNode, useId, useMemo } from "react";
 import { FieldGroup } from "../../shared/controls/controls";
 import type { WorkbookIncidentRole } from "../../shared/workbookShellContracts";
-import { workbookTypography } from "../components/workbookFormStyles";
 import {
   type InspectorContextualCapability,
   isCoordinationCreateFeature,
@@ -331,12 +331,12 @@ const groupStyle = {
   minInlineSize: 0,
 } satisfies CSSProperties;
 const groupHeadingStyle = {
-  ...workbookTypography("section-heading"),
+  ...cartularyTypeRoleStyle("section-heading"),
   margin: 0,
   color: "var(--ct-colors-ink-subtle)",
 } satisfies CSSProperties;
 const subGroupHeadingStyle = {
-  ...workbookTypography("button"),
+  ...cartularyTypeRoleStyle("button"),
   margin: 0,
   color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;

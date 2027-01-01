@@ -1,4 +1,7 @@
-import { networkAnalysisTestId } from "@cartulary/ui-contracts";
+import {
+  cartularyTypeRoleStyle,
+  networkAnalysisTestId,
+} from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useRef } from "react";
 import {
   commonJobFailureText,
@@ -907,7 +910,7 @@ const mappingListStyle: CSSProperties = {
 };
 const sampleStyle: CSSProperties = {
   color: "var(--ct-colors-ink-subtle)",
-  fontSize: "var(--ct-typography-compact-metadata-fontSize)",
+  ...cartularyTypeRoleStyle("metadata"),
   marginTop: "var(--ct-spacing-xs)",
   overflowWrap: "anywhere",
 };

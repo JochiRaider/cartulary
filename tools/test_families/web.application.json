@@ -419,6 +419,32 @@
       "postgres_isolation": "none"
     },
     {
+      "row_id": "web.application.boundary_support.text_role_taken_whole",
+      "owner_id": "web.application",
+      "family_id": "web.application.boundary_support",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.application.verification.frontend_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/shared/typeRole.node.test.ts",
+        "titles": [
+          "text roles take the compact metadata role whole, never one of its members"
+        ],
+        "project_id": "node-unit"
+      },
+      "evidence_class": "static",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "standard",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
+    },
+    {
       "row_id": "web.application.regression.account_application_menu_keyboard_focus_and_life_e79d61a853",
       "owner_id": "web.application",
       "family_id": "web.application.regression",

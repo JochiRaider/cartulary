@@ -1,4 +1,5 @@
 import {
+  cartularyTypeRoleStyle,
   cellPresenceMarkerTestId,
   rowPresenceMarkerTestId,
 } from "@cartulary/ui-contracts";
@@ -140,20 +141,18 @@ export function WorkbookRowGutterContent({
   );
 }
 
+// A letter wider than a digit keeps its own room beside the next mark.
 const identityStyle = {
-  fontFamily: "var(--ct-typography-mono-fontFamily)",
-  fontSize: "var(--ct-typography-compact-metadata-fontSize)",
-  lineHeight: 1,
   flex: "0 0 auto",
   textAlign: "center",
 } satisfies CSSProperties;
 const rowIdentityStyle = {
   ...identityStyle,
-  inlineSize: "1ch",
+  minInlineSize: "1ch",
 } satisfies CSSProperties;
 const cellIdentityStyle = {
   ...identityStyle,
-  inlineSize: "2ch",
+  minInlineSize: "2ch",
 } satisfies CSSProperties;
 const overflowStyle = {
   ...identityStyle,
@@ -165,15 +164,13 @@ const rowPresenceStyle = {
   justifyContent: "center",
   maxInlineSize: "100%",
   color: "var(--ct-colors-semantic-presence-other)",
-  fontFamily: "var(--ct-typography-mono-fontFamily)",
-  fontSize: "var(--ct-typography-compact-metadata-fontSize)",
+  ...cartularyTypeRoleStyle("compact-metadata"),
   borderBlockEnd: "var(--ct-border-hairline)",
-  lineHeight: 1,
 } satisfies CSSProperties;
 const cellPresenceStyle = {
   ...rowPresenceStyle,
   flex: "0 0 auto",
-  gap: "0.25ch",
+  gap: "0.5ch",
   borderRadius: "var(--ct-rounded-xs)",
 } satisfies CSSProperties;
 const cellLayoutStyle = {

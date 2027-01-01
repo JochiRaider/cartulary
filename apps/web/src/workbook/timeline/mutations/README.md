@@ -30,9 +30,12 @@ joined the unit does not move the conflict to its own surface.
 [createTimelineMutationDriver.node.test.ts](createTimelineMutationDriver.node.test.ts)
 holds a joined write to that.
 
-`createTimelineMutationDriver` receives accepted clear predecessors through the
-Workbook driver registry. It advances later undispatched scalar baselines without
-altering exact dispatched attempts or conflicted fields. The editor draft registry
+`createTimelineMutationDriver` receives accepted clear predecessors and accepted
+inspector submissions through the Workbook driver registry. It advances later
+undispatched scalar baselines without altering exact dispatched attempts or
+conflicted fields. For a queued write and an inspector submission, only a baseline
+that holds the value the write replaced advances: another one has met a colleague's
+later change. The editor draft registry
 retains newer authoring, including an editor still open at acknowledgement.
 `useTimelineRowMutationCoordinator.applyAcceptedBatchRows` publishes a complete
 batch receipt in one projection commit and preserves existing mention notices.

@@ -521,6 +521,14 @@ describe("Coordination authoring", () => {
         onApply={onApply}
       />,
     );
+    // The group's own legend names the field, as in every other group. It
+    // shows the field's name; the words that tell the selection from the
+    // candidates are for assistive technology.
+    const legend = screen
+      .getByRole("group", { name: "Audience Parties selected references" })
+      .querySelector(":scope > legend");
+    expect(legend?.firstChild?.textContent).toBe("Audience Parties");
+    expect(legend?.parentElement?.hasAttribute("aria-label")).toBe(false);
     fireEvent.click(
       screen.getByRole("button", { name: "Choose audience parties" }),
     );

@@ -108,6 +108,8 @@ export {
   cartularyDesignTokenReference,
   cartularyDesignTokenVars,
   cartularyThemeColorSchemes,
+  cartularyTypeRoleCssText,
+  cartularyTypeRoleStyle,
   workbookGridDensityMetrics,
   workbookGridRowHeightPx,
   workbookLayoutMetrics,

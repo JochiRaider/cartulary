@@ -1,7 +1,9 @@
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import {
+  cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
+} from "@cartulary/ui-contracts";
 import type { Ref } from "react";
 import { Checkbox, FieldGroup } from "../../shared/controls/controls";
-import { workbookTypography } from "./workbookFormStyles";
 
 /** Presentation only: each native activation names one identity and its new state. */
 export function WorkbookMultiCandidatePicker({
@@ -62,7 +64,7 @@ export function WorkbookMultiCandidatePicker({
               gap: "var(--ct-spacing-xs)",
               padding: "var(--ct-spacing-xs)",
               minInlineSize: 0,
-              ...workbookTypography("ui"),
+              ...cartularyTypeRoleStyle("ui"),
             }}
           >
             <Checkbox
@@ -94,7 +96,7 @@ export function WorkbookMultiCandidatePicker({
                 data-generated-metadata="candidate-reference-id"
                 style={{
                   display: "block",
-                  ...workbookTypography("metadata"),
+                  ...cartularyTypeRoleStyle("metadata"),
                   color: "var(--ct-colors-ink-muted)",
                 }}
               >

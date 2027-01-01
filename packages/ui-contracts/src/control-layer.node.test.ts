@@ -252,6 +252,17 @@ describe("Cartulary control layer", () => {
         expect(css).toContain(
           ':is([data-ct-control="button"], [data-ct-control="icon_button"])[aria-busy="true"]::before {',
         );
+      // A command that waits also says that it is unavailable, and every rule
+      // weighs the same, so its loading paint has to stand after the disabled.
+      if (family === "button" || family === "icon_button")
+        expect(
+          css.lastIndexOf('[aria-busy="true"] {'),
+          `${family}.${tone} waiting over unavailable`,
+        ).toBeGreaterThan(
+          css.lastIndexOf(
+            `[data-ct-control]:is(:disabled, [aria-disabled="true"]) {`,
+          ),
+        );
       // A blocked control's label is still read, so it keeps the text
       // contrast target on its own fill, or on every surface when it has none.
       for (const state of [":is(:disabled", '[aria-busy="true"]']) {
@@ -385,7 +396,7 @@ describe("Cartulary control layer", () => {
     );
     expect(painted(chooser(off))).toEqual(painted(`${button}${off}`));
     expect(css).toContain(
-      "[data-ct-control]:focus-visible, [data-ct-file-chooser]:focus-visible, [data-ct-choice]:focus-visible {",
+      ":where(:focus-visible), [data-ct-control]:focus-visible, [data-ct-file-chooser]:focus-visible, [data-ct-choice]:focus-visible {",
     );
   });
 

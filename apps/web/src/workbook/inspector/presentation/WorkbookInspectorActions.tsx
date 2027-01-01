@@ -1,4 +1,7 @@
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import {
+  cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
+} from "@cartulary/ui-contracts";
 import type {
   InspectorDisabledCondition,
   InspectorFeatureGroup,
@@ -18,7 +21,6 @@ import type {
   WorkbookCommandDescriptor,
   WorkbookCommandFamily,
 } from "../../commands/workbookCommandIndex";
-import { workbookTypography } from "../../components/workbookFormStyles";
 import type { WorkbookRecordSubject } from "../../ports/WorkbookRecordSubject";
 import {
   WorkbookInspectorCommandSubject,
@@ -345,13 +347,13 @@ const featureContentStyle = {
   minInlineSize: 0,
 } satisfies CSSProperties;
 const outcomeStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink-muted)",
   margin: 0,
   paddingInlineStart: "var(--ct-spacing-sm)",
 } satisfies CSSProperties;
 const disabledReasonStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   flexBasis: "100%",
   margin: 0,
   paddingInlineStart: "var(--ct-spacing-sm)",

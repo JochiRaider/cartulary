@@ -1,10 +1,10 @@
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import {
+  cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
+} from "@cartulary/ui-contracts";
 import { type Ref, useId } from "react";
 import { FieldGroup, Radio } from "../../shared/controls/controls";
-import {
-  workbookReferenceIdentityStyle,
-  workbookTypography,
-} from "./workbookFormStyles";
+import { workbookReferenceIdentityStyle } from "./workbookFormStyles";
 
 type WorkbookRecordCandidate = {
   readonly displayText: string;
@@ -70,7 +70,7 @@ export function WorkbookRecordCandidatePicker({
               gap: "var(--ct-spacing-xs)",
               padding: "var(--ct-spacing-xs)",
               minInlineSize: 0,
-              ...workbookTypography("ui"),
+              ...cartularyTypeRoleStyle("ui"),
             }}
           >
             <Radio

@@ -1173,6 +1173,11 @@ describe("WorkbookGridControls", () => {
     );
     expect(trigger.textContent).toContain("Unapplied");
     fireEvent.click(trigger);
+    // Each list of the panel is a group under its visible name.
+    for (const name of ["Unapplied changes", "Applied filters"])
+      expect(
+        within(screen.getByRole("group", { name })).getByText(name),
+      ).toBeTruthy();
     fireEvent.click(
       screen.getByRole("button", { name: /Edit unapplied.*Date entered/i }),
     );

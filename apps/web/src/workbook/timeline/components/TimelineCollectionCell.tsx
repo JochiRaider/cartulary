@@ -1,5 +1,6 @@
 import { bindGridEditorControlReveal } from "@cartulary/grid-adapter";
 import {
+  cartularyTypeRoleStyle,
   draftTimelineCollectionInputTestId,
   gridCellEditorControlClassName,
   relationshipItemsTestId,
@@ -26,7 +27,6 @@ import {
   WorkbookRelationshipChip,
   workbookRelationshipChipBaseStyle,
 } from "../../components/WorkbookRelationshipChip";
-import { workbookTypography } from "../../components/workbookFormStyles";
 import { listenForWorkbookUserIntent } from "../../components/workbookUserIntent";
 import { WorkbookExplicitPatchRecovery } from "../../inspector/WorkbookExplicitPatchRecovery";
 import { useWorkbookInspectorReadingPositionOwner } from "../../layout/workbookInspectorReadingPosition";
@@ -780,7 +780,7 @@ export function TimelineCollectionCell(props: TimelineCollectionCellProps) {
 const noopSubscribe = () => () => {};
 
 const gridCellInputStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   boxSizing: "border-box",
   display: "block",
   minWidth: 0,
@@ -807,16 +807,19 @@ const relationshipItemsWrapStyle = {
   overflow: "hidden",
   whiteSpace: "nowrap" as const,
 };
-const tagChipStyle = {
+const tagStyle = {
   ...workbookRelationshipChipBaseStyle,
   flex: "0 1 auto",
   minWidth: 0,
   textOverflow: "ellipsis",
 };
+// In a cell a chip takes its height from its line, as a mention chip does, so
+// a compact row holds it and its focus ring whole.
+const tagChipStyle = { ...tagStyle, paddingBlock: 0 };
 // Layout only: an Inspector tag is read, not pressed, and the control layer
 // paints it as an information chip.
 const inspectorTagStyle = {
-  ...tagChipStyle,
+  ...tagStyle,
   display: "inline-flex",
   alignItems: "center",
   gap: "0.35rem",

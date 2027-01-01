@@ -1,4 +1,5 @@
 import {
+  cartularyTypeRoleStyle,
   mentionItemTestId,
   relationshipItemsTestId,
   timelineInspectorSectionTestId,
@@ -19,7 +20,6 @@ import {
   WorkbookRelationshipChip,
   WorkbookRelationshipChipDetails,
 } from "../../components/WorkbookRelationshipChip";
-import { workbookTypography } from "../../components/workbookFormStyles";
 import { WorkbookInspectorFeedbackView } from "../../inspector/presentation/WorkbookInspectorFeedback";
 import { WorkbookInspectorRelatedRecordOpen } from "../../inspector/WorkbookInspectorRelatedRecordOpen";
 import type { WorkbookInspectorFeedback } from "../../inspector/workbookInspectorErrorModel";
@@ -90,7 +90,7 @@ export function TimelineMentionsPanel({
   const reasonBefore = (fieldKey: CollectionFieldKey) =>
     readOnlyReason !== null &&
     (focusedGroup ?? "timeline.host_refs") === fieldKey ? (
-      <p id={reasonId} style={{ ...workbookTypography("ui"), margin: 0 }}>
+      <p id={reasonId} style={{ ...cartularyTypeRoleStyle("ui"), margin: 0 }}>
         {readOnlyReason}
       </p>
     ) : null;
@@ -196,7 +196,7 @@ export function TimelineMentionsPanel({
           ) : null}
           <span style={mentionSummaryStyle}>
             <WorkbookRelationshipChip decorative presentation={presentation} />
-            <span style={workbookTypography("metadata")}>
+            <span style={cartularyTypeRoleStyle("metadata")}>
               {presentation.state === "auto_resolved"
                 ? "Automatically resolved"
                 : presentation.state === "resolved"

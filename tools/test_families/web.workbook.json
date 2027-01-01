@@ -6838,6 +6838,7 @@
         "titles": [
           "a conflict is placed at the draft its field captured",
           "a joined write registers a conflict where its own field was edited",
+          "an edit waits for the Inspector's write of its record until the server answers it",
           "the saved text typed back is sent while an Inspector write changes the cell"
         ],
         "project_id": "node-unit"

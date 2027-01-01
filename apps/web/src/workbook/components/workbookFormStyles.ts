@@ -1,30 +1,9 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
-
-export function workbookTypography(
-  role:
-    | "ui"
-    | "surface-title"
-    | "section-heading"
-    | "metadata"
-    | "compact-metadata"
-    | "button"
-    | "mono",
-): Pick<
-  CSSProperties,
-  "fontFamily" | "fontSize" | "fontWeight" | "lineHeight" | "letterSpacing"
-> {
-  return {
-    fontFamily: `var(--ct-typography-${role}-fontFamily)`,
-    fontSize: `var(--ct-typography-${role}-fontSize)`,
-    fontWeight: `var(--ct-typography-${role}-fontWeight)`,
-    lineHeight: `var(--ct-typography-${role}-lineHeight)`,
-    letterSpacing: `var(--ct-typography-${role}-letterSpacing)`,
-  };
-}
 
 export const workbookReferenceIdentityStyle = {
   display: "block",
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   color: "var(--ct-colors-ink-muted)",
   overflowWrap: "anywhere",
   whiteSpace: "normal",
@@ -34,10 +13,6 @@ export const workbookReferenceIdentityStyle = {
 // rest, hover, pressed, loading and disabled states of every button.
 export const workbookShellStateStyles = `
 .cartulary-shell .workbook-query-summary:empty { display: none; }
-.cartulary-shell summary:focus-visible {
-  outline: var(--ct-component-focus-ring-border);
-  outline-offset: var(--ct-component-focus-ring-offset);
-}
 .cartulary-shell [data-reference-focus-fallback]:focus {
   outline: var(--ct-component-focus-ring-border);
   outline-offset: var(--ct-component-focus-ring-offset);
@@ -46,7 +21,7 @@ export const workbookShellStateStyles = `
 
 // Form controls share authored component states; grid sizing remains with the grid.
 export const workbookFormFieldStackStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   overflowWrap: "anywhere",
   display: "grid",
   gap: "var(--ct-spacing-xs)",
@@ -76,12 +51,12 @@ export const workbookFormActionsStyle = {
   alignItems: "start",
 } satisfies CSSProperties;
 export const workbookFormHeadingStyle = {
-  ...workbookTypography("section-heading"),
+  ...cartularyTypeRoleStyle("section-heading"),
   margin: 0,
   paddingBlockEnd: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 export const workbookFormPreservedTextStyle = {
-  ...workbookTypography("ui"),
+  ...cartularyTypeRoleStyle("ui"),
   margin: 0,
   whiteSpace: "pre-wrap",
   overflowWrap: "anywhere",

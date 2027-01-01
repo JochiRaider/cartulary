@@ -14,7 +14,10 @@ import {
   type PendingReplayUnitState,
   pendingCellWriteKey,
 } from "../../runtime/pending/workbookPendingQueue";
-import type { WorkbookMutationOwnerEnvelope } from "../../runtime/WorkbookMutationDriverRegistry";
+import type {
+  WorkbookAcceptedPredecessor,
+  WorkbookMutationOwnerEnvelope,
+} from "../../runtime/WorkbookMutationDriverRegistry";
 import type { WorkbookMutationRuntime } from "../../runtime/WorkbookMutationRuntime";
 import type {
   WorkbookBatchAttempt,
@@ -723,6 +726,40 @@ export function createTimelineMutationDriver(
     publishPendingQueueState();
   };
 
+  /**
+   * An accepted write of the analyst's own is no change to review: drafts and
+   * waiting writes of the record go on from the values it stored. Given the
+   * values it replaced, only authoring begun from those moves on; anything
+   * else has met another person's change.
+   */
+  const advanceAuthoring = (
+    committed: WorkbookRow,
+    fields: readonly string[],
+    replaced?: RowValues,
+  ) => {
+    ports.acceptEditorPredecessor(committed, fields, replaced);
+    const pending = pendingSavesRefs.pendingQueueRef.current;
+    for (const [id, context] of contextByUnitId) {
+      if (
+        context.rowSnapshot.recordId !== committed.recordId ||
+        pending.model.wasDispatched(id)
+      )
+        continue;
+      const values = { ...context.rowSnapshot.committedValues };
+      for (const binding of timelineScalarBindings)
+        if (
+          fields.includes(binding.fieldKey) &&
+          (replaced === undefined ||
+            values[binding.key] === replaced[binding.key])
+        )
+          values[binding.key] = committed.committedValues[binding.key];
+      contextByUnitId.set(id, {
+        ...context,
+        rowSnapshot: { ...context.rowSnapshot, committedValues: values },
+      });
+    }
+  };
+
   const handleAcceptedMutation = async (
     pending: WorkbookPendingQueueRuntime,
     unit: PendingReplayUnitState,
@@ -744,38 +781,13 @@ export function createTimelineMutationDriver(
       record_id: accepted.row.record_id,
       row_version: accepted.row.row_version,
     };
-    ports.acceptEditorPredecessor(
+    advanceAuthoring(
       rowFromApi(accepted.row),
       unit.identity.kind === "patch"
         ? unit.identity.changes.map((change) => change.field_key)
         : timelineScalarBindings.map((binding) => binding.fieldKey),
       meta.rowSnapshot.committedValues,
     );
-    if (unit.identity.kind === "patch") {
-      const committed = rowFromApi(accepted.row);
-      const fields = new Set(
-        unit.identity.changes.map((change) => change.field_key),
-      );
-      for (const [id, context] of contextByUnitId) {
-        if (
-          id === unit.id ||
-          context.rowSnapshot.recordId !== accepted.row.record_id
-        )
-          continue;
-        const values = { ...context.rowSnapshot.committedValues };
-        for (const binding of timelineScalarBindings)
-          if (
-            fields.has(binding.fieldKey) &&
-            values[binding.key] ===
-              meta.rowSnapshot.committedValues[binding.key]
-          )
-            values[binding.key] = committed.committedValues[binding.key];
-        contextByUnitId.set(id, {
-          ...context,
-          rowSnapshot: { ...context.rowSnapshot, committedValues: values },
-        });
-      }
-    }
     const freshDraftDeparture = pendingSavesRefs.freshDraftDepartures.get(
       unit.rowKey,
     );
@@ -1174,38 +1186,27 @@ export function createTimelineMutationDriver(
         plan.request.kind !== "clear_cells_v1"
       )
         return;
-      const pending = pendingSavesRefs.pendingQueueRef.current;
-      for (const accepted of receipt.rows) {
-        const committed = rowFromApi(
-          normalizeTimelineFullRow(accepted, "clear predecessor"),
+      for (const accepted of receipt.rows)
+        advanceAuthoring(
+          rowFromApi(normalizeTimelineFullRow(accepted, "clear predecessor")),
+          (plan.request.field_keys ?? []).filter(
+            (field) =>
+              !receipt.conflicts.some(
+                (conflict) =>
+                  conflict.record_id === accepted.record_id &&
+                  conflict.field_key === field,
+              ),
+          ),
         );
-        const fields = (plan.request.field_keys ?? []).filter(
-          (field) =>
-            !receipt.conflicts.some(
-              (conflict) =>
-                conflict.record_id === accepted.record_id &&
-                conflict.field_key === field,
-            ),
-        );
-        ports.acceptEditorPredecessor(committed, fields);
-        for (const unit of pending.model.snapshot().units) {
-          if (
-            unit.recordId !== accepted.record_id ||
-            pending.model.wasDispatched(unit.id)
-          )
-            continue;
-          const context = contextByUnitId.get(unit.id);
-          if (!context) continue;
-          const values = { ...context.rowSnapshot.committedValues };
-          for (const binding of timelineScalarBindings)
-            if (fields.includes(binding.fieldKey))
-              values[binding.key] = committed.committedValues[binding.key];
-          contextByUnitId.set(unit.id, {
-            ...context,
-            rowSnapshot: { ...context.rowSnapshot, committedValues: values },
-          });
-        }
-      }
+    },
+    acceptPredecessor: (write: WorkbookAcceptedPredecessor) => {
+      if (write.viewSchemaId !== timelineViewSchemaId) return;
+      advanceAuthoring(
+        rowFromApi(normalizeTimelineFullRow(write.accepted, "own predecessor")),
+        write.fieldKeys,
+        rowFromApi(normalizeTimelineFullRow(write.previous, "own baseline"))
+          .committedValues,
+      );
     },
     drain: replayPendingQueue,
     // Source settlement survives presentation detachment; mounted callers

@@ -2,6 +2,7 @@ import { timelineViewSchemaId } from "@cartulary/view-contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { deferred } from "../../../testing/fetchMockTestSupport";
 import { timelineRow } from "../../../testing/workbookFixtureData";
+import type { RecordPatchOutcome } from "../../adapters/workbookRecordPatchTransport";
 import type { WorkbookPendingMutationPort } from "../../ports/WorkbookPendingMutationPort";
 import { createWorkbookMutationRuntime } from "../../runtime/createWorkbookMutationRuntime";
 import {
@@ -191,10 +192,16 @@ function fixture() {
       clientTxnId,
     );
   };
+  /** The saved row a colleague's write leaves, as it reaches the grid. */
+  const observe = (row: ReturnType<typeof apiRow>) => {
+    runtime.explicitPatches.acceptRow(row);
+    rowsRef.current = [rowFromApi(row)];
+  };
   return {
     editInGrid,
     execute,
     first,
+    observe,
     pending,
     registerMutationConflict,
     runtime,
@@ -303,6 +310,145 @@ it("the saved text typed back is sent while an Inspector write changes the cell"
     );
     expect(f.execute).toHaveBeenCalledTimes(sent ? 1 : 0);
   }
+});
+
+it("an edit waits for the Inspector's write of its record until the server answers it", async () => {
+  const changeSetId = "40000000-0000-4000-8000-000000000004";
+  const authority = {
+    actorId: "00000000-0000-4000-8000-000000000010",
+    sessionIdentity: "session",
+    incidentId: "incident",
+    role: "editor",
+    closed: false,
+  } as const;
+  const field = "timeline.activity_synopsis_text";
+  const other = "20000000-0000-4000-8000-000000000003";
+  /** The Inspector submits the synopsis, and the server holds its answer. */
+  const inspect = (subject = recordId) => {
+    const f = fixture();
+    const answers = [
+      deferred<RecordPatchOutcome>(),
+      deferred<RecordPatchOutcome>(),
+    ] as const;
+    const send = vi
+      .fn<() => Promise<RecordPatchOutcome>>()
+      .mockReturnValueOnce(answers[0].promise)
+      .mockReturnValueOnce(answers[1].promise);
+    const source = { ...apiRow(1), record_id: subject };
+    f.runtime.setAuthority(authority);
+    f.runtime.registerSurface(timelineViewSchemaId, async () => {});
+    f.runtime.explicitPatches.configure(
+      { send },
+      async () => f.runtime.explicitPatches.latestRow(subject) ?? source,
+    );
+    const submit = () =>
+      f.runtime.explicitPatches.submit({
+        viewSchemaId: timelineViewSchemaId,
+        baseline: f.runtime.explicitPatches.latestRow(subject) ?? source,
+        changes: [{ field_key: field, value: "From the Inspector" }],
+        purpose: "timeline-inspector-scalar",
+        sheetRef: { kind: "view_schema", id: timelineViewSchemaId },
+        surfaceLabel: "Timeline",
+      });
+    return { ...f, answers, send, submit };
+  };
+  const acknowledged = (rowVersion: number): RecordPatchOutcome => ({
+    kind: "acknowledged",
+    receipt: {
+      changeSetId,
+      row: apiRow(rowVersion, "From the Inspector"),
+      viewSchemaId: timelineViewSchemaId,
+    },
+  });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const sentBase = (f: ReturnType<typeof fixture>, call = 0) =>
+    f.execute.mock.calls[call]?.[0].unit.identity;
+
+  // Answered: the edit follows on the version the answer carried.
+  for (const edited of ["activitySynopsisText", "rawActivityText"] as const) {
+    const f = inspect();
+    void f.submit();
+    await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
+    f.editInGrid(edited, "From the grid");
+    await settle();
+    expect(f.execute).not.toHaveBeenCalled();
+    f.answers[0].resolve(acknowledged(2));
+    await vi.waitFor(() => expect(f.execute).toHaveBeenCalledOnce());
+    expect(sentBase(f)).toMatchObject({ base_row_version: 2 });
+  }
+
+  // A colleague's later change reached the grid before the answer did: an
+  // edit made on it still builds on it, not on the analyst's earlier value.
+  const overtaken = inspect();
+  void overtaken.submit();
+  await vi.waitFor(() => expect(overtaken.send).toHaveBeenCalledOnce());
+  overtaken.observe(apiRow(3, "From a colleague"));
+  overtaken.editInGrid("activitySynopsisText", "From the grid");
+  await settle();
+  expect(overtaken.execute).not.toHaveBeenCalled();
+  overtaken.answers[0].resolve(acknowledged(2));
+  await vi.waitFor(() => expect(overtaken.execute).toHaveBeenCalledOnce());
+  expect(sentBase(overtaken)).toMatchObject({ base_row_version: 3 });
+
+  // Refused: nothing was written, and the edit follows all the same.
+  const refused = inspect();
+  void refused.submit();
+  await vi.waitFor(() => expect(refused.send).toHaveBeenCalledOnce());
+  refused.editInGrid("activitySynopsisText", "From the grid");
+  await settle();
+  expect(refused.execute).not.toHaveBeenCalled();
+  refused.answers[0].resolve({
+    kind: "rejected",
+    failure: { kind: "validation", message: "Refused." },
+  });
+  await vi.waitFor(() => expect(refused.execute).toHaveBeenCalledOnce());
+  expect(sentBase(refused)).toMatchObject({ base_row_version: 1 });
+
+  // Unknown: the write may have been applied, so the edit waits for the
+  // recovery that says so.
+  const unknown = inspect();
+  const attempt = unknown.submit();
+  await vi.waitFor(() => expect(unknown.send).toHaveBeenCalledOnce());
+  unknown.editInGrid("activitySynopsisText", "From the grid");
+  unknown.answers[0].resolve({ kind: "uncertain" });
+  const retained = await attempt;
+  await settle();
+  expect(retained?.phase).toBe("uncertain");
+  expect(unknown.execute).not.toHaveBeenCalled();
+  void unknown.runtime.explicitPatches.replay(retained?.id ?? "");
+  await vi.waitFor(() => expect(unknown.send).toHaveBeenCalledTimes(2));
+  expect(unknown.execute).not.toHaveBeenCalled();
+  unknown.answers[1].resolve(acknowledged(2));
+  await vi.waitFor(() => expect(unknown.execute).toHaveBeenCalledOnce());
+  expect(sentBase(unknown)).toMatchObject({ base_row_version: 2 });
+
+  // Another record's write holds nothing.
+  const apart = inspect(other);
+  void apart.submit();
+  await vi.waitFor(() => expect(apart.send).toHaveBeenCalledOnce());
+  apart.editInGrid("activitySynopsisText", "From the grid");
+  await vi.waitFor(() => expect(apart.execute).toHaveBeenCalledOnce());
+
+  // The Inspector waits for the edits of the record before its own, also for
+  // one made while it waits, so neither side can wait for the other.
+  const behind = inspect();
+  behind.editInGrid("rawActivityText", "First from the grid");
+  await vi.waitFor(() => expect(behind.execute).toHaveBeenCalledOnce());
+  void behind.submit();
+  behind.editInGrid("rawActivityText", "Second from the grid");
+  const saved = (rowVersion: number): Execution => ({
+    kind: "accepted",
+    value: {
+      row: apiRow(rowVersion),
+      viewSchemaId: timelineViewSchemaId,
+      changeSetId,
+    },
+  });
+  behind.first.resolve(saved(2));
+  await vi.waitFor(() => expect(behind.execute).toHaveBeenCalledTimes(2));
+  expect(behind.send).not.toHaveBeenCalled();
+  behind.second.resolve(saved(3));
+  await vi.waitFor(() => expect(behind.send).toHaveBeenCalledOnce());
 });
 
 it("a conflict is placed at the draft its field captured", () => {

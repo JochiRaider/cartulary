@@ -47,6 +47,7 @@ import {
   type SavedViewRecoveryKey,
   savedViewRecoveryKeys,
 } from "./SavedViewRecovery";
+import { menuStyle } from "./workbookGridControlStyles";
 
 type SavedViewActionControlKey =
   | SavedViewRecoveryKey
@@ -473,22 +474,7 @@ const actionPanelFrameStyle = {
   display: "inline-flex",
   flex: "0 0 auto",
 };
-const actionPanelStyle = {
-  position: "absolute" as const,
-  zIndex: 22,
-  insetBlockStart: "calc(100% + var(--ct-spacing-xs))",
-  insetInlineStart: 0,
-  display: "grid",
-  gap: "var(--ct-spacing-sm)",
-  inlineSize: "min(var(--ct-layout-viewBarOverlayMaxInlineSize), 92vw)",
-  maxBlockSize: "70dvh",
-  overflowY: "auto" as const,
-  border: "var(--ct-border-hairline)",
-  borderRadius: "var(--ct-rounded-md)",
-  background: "var(--ct-colors-surface-1)",
-  boxShadow: "var(--ct-elevation-popover)",
-  padding: "var(--ct-spacing-sm)",
-};
+const actionPanelStyle = { ...menuStyle, gap: "var(--ct-spacing-sm)" };
 const panelTitleStyle = {
   color: "var(--ct-colors-ink)",
   fontSize: "0.9rem",

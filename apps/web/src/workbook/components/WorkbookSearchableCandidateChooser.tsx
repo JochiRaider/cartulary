@@ -1,4 +1,7 @@
-import { cartularyDesignPresentation } from "@cartulary/ui-contracts";
+import {
+  cartularyDesignPresentation,
+  cartularyTypeRoleStyle,
+} from "@cartulary/ui-contracts";
 import { type CSSProperties, useEffect, useId, useState } from "react";
 import {
   FieldLabel,
@@ -6,7 +9,6 @@ import {
   MenuItem,
   TextField,
 } from "../../shared/controls/controls";
-import { workbookTypography } from "./workbookFormStyles";
 
 /**
  * Controlled discovery presentation; requests, selection and authority stay
@@ -173,7 +175,7 @@ export function WorkbookSearchableCandidateChooser({
       {selected ? (
         <p
           style={{
-            ...workbookTypography("metadata"),
+            ...cartularyTypeRoleStyle("metadata"),
             marginBlock: "var(--ct-spacing-xs)",
             overflowWrap: "anywhere",
           }}

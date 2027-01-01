@@ -82,7 +82,78 @@ export async function expectAllInteractiveControlsNamed(page: Page) {
   expect(audit.violations).toEqual([]);
   await expectFieldNamesOnControlLayer(page);
   await expectFieldsOnControlLayer(page);
+  await expectCommandPaintFromControlLayer(page);
   await expectDefaultControlBlockSize(page);
+}
+
+/**
+ * The control layer paints every command: no stylesheet of a surface states
+ * a colour, a border or an opacity for the buttons under it. Each shown
+ * command is compared with a twin of the same family, tone and state that
+ * stands outside every surface's scope. `boxAndFace` compares the corners
+ * and the typeface too, for a surface whose commands are all ordinary ones:
+ * elsewhere a command can be its surface's title, a record's name or the
+ * inset mark of a field.
+ */
+export async function expectCommandPaintFromControlLayer(
+  page: Page,
+  { boxAndFace = false }: { readonly boxAndFace?: boolean } = {},
+) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate((withBoxAndFace) => {
+          const sides = ["Top", "Right", "Bottom", "Left"] as const;
+          const properties = [
+            "backgroundColor",
+            "color",
+            "cursor",
+            "opacity",
+            ...(withBoxAndFace
+              ? (["fontFamily", "fontWeight", "borderTopLeftRadius"] as const)
+              : []),
+            ...sides.flatMap((side) =>
+              (["Color", "Style", "Width"] as const).map(
+                (part) => `border${side}${part}` as const,
+              ),
+            ),
+          ] as const;
+          const found: string[] = [];
+          for (const element of document.querySelectorAll<HTMLElement>(
+            '[data-ct-control="button"], [data-ct-control="icon_button"]',
+          )) {
+            const box = element.getBoundingClientRect();
+            const style = getComputedStyle(element);
+            // A pointer or a focus changes the paint of one of the two only.
+            if (
+              box.width <= 1 ||
+              box.height <= 1 ||
+              style.visibility === "hidden" ||
+              element.matches(":hover, :active, :focus")
+            )
+              continue;
+            const twin = document.createElement(element.tagName);
+            for (const { name, value } of element.attributes)
+              if (
+                name.startsWith("data-ct-") ||
+                name.startsWith("aria-") ||
+                name === "disabled"
+              )
+                twin.setAttribute(name, value);
+            document.body.append(twin);
+            const expected = getComputedStyle(twin);
+            for (const property of properties)
+              if (style[property] !== expected[property])
+                found.push(
+                  `"${(element.getAttribute("aria-label") ?? element.textContent ?? "").trim().slice(0, 40)}" ${property}: ${style[property]}, not ${expected[property]}`,
+                );
+            twin.remove();
+          }
+          return found;
+        }, boxAndFace),
+      { message: "commands painted by the control layer alone" },
+    )
+    .toEqual([]);
 }
 
 /**

@@ -707,7 +707,6 @@ const actionsStyle = {
 };
 const columnsPanelStyle = {
   ...menuStyle,
-  boxSizing: "border-box" as const,
   insetInlineStart: "auto",
   insetInlineEnd: 0,
   inlineSize: "min(var(--ct-layout-viewBarOverlayMaxInlineSize), 92vw)",

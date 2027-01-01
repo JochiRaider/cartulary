@@ -1,5 +1,5 @@
 ---
-version: 0.31.0
+version: 0.32.0
 name: Cartulary
 document_class: design-direction-contract
 status: adopted/closed-design-contract
@@ -529,6 +529,16 @@ Version 0.31.0 adds the entry and the dialog for an outbound message to
 §12.7A, under the Appendix J record "Outbound Messaging OM-1 and OM-3". It
 adds one contract paragraph and no token, component variant, fixture or
 acceptance criterion.
+Version 0.32.0 adopts other-surfaces units OS-38, OS-39 and OS-40 under the
+Appendix J record "Other surfaces OS-38, OS-39 and OS-40". A button or icon
+button that waits for its own request is in `loading`, also while it exposes
+`aria-disabled=true` (§12.2 and §12.3). The name of a group in a menu or in an
+overlay of the view bar takes the compact metadata role and not the section
+heading's (§6.2 and §12.6). The focus indicator of every control in a grid cell
+lies inside the cell (§3.9). One contrast pair (§14.3) and three acceptance
+criteria (§§18.4 and 18.5) are added. It adds no token, component variant or
+fixture, and no member of `contracts/design/presentation.v2.json` changes with
+it.
 
 ## 2. Normative language and statement classes
 
@@ -795,6 +805,9 @@ text above centre.
 
 Design contract. The active-cell and grid-editor focus indicators are drawn
 inside the cell's border box and MUST NOT cover a neighbouring cell or row.
+The focus indicator of every other control in a cell MUST lie whole inside the
+cell's border box in each density mode. A chip and a button in a cell draw it
+inside their own border box.
 Single-line cell text that overflows its cell MUST end in an ellipsis on every
 surface and cell kind. The complete value stays available through Inspect
 value.
@@ -1113,7 +1126,7 @@ Design contract. Typography MUST use the registry roles below.
 | Shell and body UI | `{typography.ui}` | Default interface text. |
 | Workbook grid | `{typography.grid}` | Workbook grid container text unless a specialized role applies. |
 | Active surface title | `{typography.surface-title}` | Current surface and selected saved-view label. |
-| Inspector section heading | `{typography.section-heading}` | Inspector sections, dialog headings, grouped menus. |
+| Inspector section heading | `{typography.section-heading}` | Inspector sections, dialog headings. |
 | Grid cells | `{typography.grid-cell}` | Workbook cell content and row-readable values. |
 | Metadata and counters | `{typography.metadata}` | Badges, timestamps, row versions, counts, compact source labels. |
 | Buttons and chips | `{typography.button}` | Button labels, chip labels, compact interactive controls. |
@@ -1122,7 +1135,7 @@ Design contract. Typography MUST use the registry roles below.
 | Alternate mono profile | `{typography.alternate-mono}` | Future optional alternate mono profile only; no runtime selector is exposed in this revision. |
 | Narrative report prose | `{typography.report-narrative}` | Future report preview or export prose, not workbook hot-path text. |
 | Accessibility reading profile | `{typography.accessible-reading}` | Explicit readable-content profile activated only by a reading-profile selector. |
-| Compact metadata | `{typography.compact-metadata}` | Constrained metadata labels, dense status summaries, the label of a field and the legend of a group of fields. |
+| Compact metadata | `{typography.compact-metadata}` | Constrained metadata labels, dense status summaries, the label of a field, the legend of a group of fields and the name of a group in a menu. |
 
 Design contract. `record_id`, `field_key`, route names, storage names, and hash text MUST NOT be the primary label for ordinary users. If shown, they MUST use `{typography.mono}` and appear as secondary technical metadata.
 
@@ -2478,6 +2491,11 @@ MUST block activation until focus departs; from then its row applies in
 full. A control in `loading` is outside this rule: its row keeps it
 `tabbable` for as long as it loads.
 
+Design contract. A button or icon button that waits for its own request is
+in `loading`, also while it exposes `aria-disabled=true` for the activation
+its row blocks. One that is unavailable for another reason is in `disabled`.
+While both hold, the `loading` row applies until the request ends.
+
 | Component state | Background | Foreground | Border | Focus indicator | Non-color cue | ARIA or accessible state | Activation rule | Focusability | Motion | Precedence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |
 | `button.primary` | `{components.button-primary.backgroundColor}` | `{components.button-primary.textColor}` | `none` | `{components.focus-ring.border}` | Label text | Accessible name from label | Activates primary action | `tabbable` | `{motion.duration-fast}` | 50 |
@@ -2586,6 +2604,7 @@ Design contract. Compound component states MUST resolve through this precedence 
 | `hover + focus_visible` | Both | Focus ring co-displays with the hover fill. |
 | `pressed + hover` | `pressed` | Hover fill replaced. |
 | `loading + hover` | `loading` | No hover visual. |
+| `loading + disabled` | `loading` | Pending marker. `aria-disabled=true` stays exposed with `aria-busy=true`, and activation stays blocked. |
 | `selected + hover` | `selected` primary | Hover fill from §12.2; the selected cue remains. |
 | `selected + disabled` | `disabled` primary | Disabled background and text; the selected indicator or weight remains. |
 
@@ -2711,6 +2730,11 @@ The item that takes keyboard focus is brought inside the surface by scrolling
 the menu alone.
 
 Design contract. Menu items that open nested UI MUST state that result in accessible name or description.
+
+Design contract. The name of a group of items in a menu, or of a group of
+entries in an overlay of the view bar, is the accessible name of that group
+and uses `{typography.compact-metadata}` in `{colors.ink-muted}`, in the case
+in which the name is written.
 
 ### 12.7 Inspector sections
 
@@ -3599,6 +3623,7 @@ Design contract. Required foreground/background pairings are closed to this matr
 | `cp.body.canvas` | `{colors.ink}` | `{colors.canvas}` | Text | 4.5:1 | Normal | None | Shell body, grid surround | `D-VFIX-001` |
 | `cp.body.surface1` | `{colors.ink}` | `{colors.surface-1}` | Text | 4.5:1 | Normal | None | Inspector, menus, panels | `D-VFIX-002` |
 | `cp.muted.surface1` | `{colors.ink-muted}` | `{colors.surface-1}` | Text | 4.5:1 | Normal | None | Metadata, secondary labels, and inspectable dismissed mention labels and markers | `D-VFIX-001`, `D-VFIX-004` |
+| `cp.muted.surface2` | `{colors.ink-muted}` | `{colors.surface-2}` | Text | 4.5:1 | Normal | None | Label of a loading button, read-only field text | None; computed from tokens under `D-AC-124` |
 | `cp.subtle.surface2` | `{colors.ink-subtle}` | `{colors.surface-2}` | Text | 4.5:1 | Normal | None | Low-emphasis metadata | `D-VFIX-001` |
 | `cp.accent.onaccent` | `{colors.on-accent}` | `{colors.accent}` | Text/control | 4.5:1 | Normal | None | Primary button text | `D-VFIX-009` |
 | `cp.focus.surface` | `{colors.hairline-focus}` | `{colors.surface-1}` | Focus indicator | 3:1 | Non-text | None | Focus ring against panel | `D-VFIX-009` |
@@ -3944,6 +3969,8 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-104` | §10.1, §10.5 and §10.8 | Status strip test | While the selected secondary row's target lies in Recovery, the strip shows `Review recovery` after the primary label in every band that shows the label, with its message visible in every band; in the compact band every footer-navigation label stays whole; no work-area notice repeats the message; the command opens the exact target. | A second notice, a band with the label and no command, or a command that opens the list in place of the target. |
 | `D-AC-105` | §8.4 | Read-only command test | On a Timeline whose grid declares `read_only`, Clear contents is unavailable and exposes that state's owner label as its reason; on an editable Timeline it is available. | A Clear contents command that is available where nothing is writable and answers only with a refusal. |
 | `D-AC-107` | §12.2 | Focus-retention test | A button that enters `loading` or `disabled` while it holds keyboard focus is still the active element afterwards, and a disabled one is no tab stop once focus has left it. | The document body as the active element after a command disables itself. |
+| `D-AC-124` | §12.2, §12.3 and §14.3 | Component interaction test | A button and an icon button that wait for their own request resolve the foreground of their `loading` row and show the pending marker while they expose `aria-disabled=true`; an unavailable one resolves its `disabled` row; the pair `cp.muted.surface2` meets its ratio. | A waiting command drawn as an unavailable one, or the reverse. |
+| `D-AC-126` | §3.9 | Grid focus test | In each density mode the focus indicator of a chip and of the in-cell conflict mark lies inside the visible box of its cell on all four sides and crosses no glyph of the chip's label. | A focus indicator cut by its cell, or drawn over the label. |
 
 ### 18.5 Component and surface criteria
 
@@ -3967,6 +3994,7 @@ Document adoption MUST NOT substitute for those downstream results.
 | `D-AC-114` | §12.6 | Menu room test | In a window with less block size than a menu's items need, the open menu's box lies inside the window and inside every ancestor that clips it; each item that takes keyboard focus lies inside that box; an edge that cuts items shows its band; and the scroll positions of the page and of the regions under the menu are those from before it opened. | A menu's box that crosses an edge of the window or of a clipping ancestor, a focused item outside the box, or a page that scrolled. |
 | `D-AC-115` | §12.1 and §12.2 | Disclosure command review | The command of every native disclosure resolves the resting, hover and pressed paint of its Button variant, shows the disclosure marker before its label, and has the same paint open and closed. | A disclosure command with the browser's default paint, without its marker, or with a paint of its own for the open state. |
 | `D-AC-116` | §4.5, §12.4 and §12.5 | Control height test | On every page the accessibility suite names controls on, each shown button that keeps a padded component's padding is at least 32 CSS px high. Outside the Authentication pages each shown single-line text field and each shown select of one value is 32 CSS px high; on them each shown single-line text field and each shown primary or secondary button is 44 CSS px high. | A text field and a select of one row with different block sizes, a padded button under 32 CSS px, or a field or a primary or secondary button of an Authentication page that is not 44 CSS px high. |
+| `D-AC-125` | §6.2 and §12.6 | Component type review | In the open `More views` menu, the open Sort menu and the Filters overlay, each group is found by its role and its visible name, and each name resolves the compact metadata role in the muted ink with no change of case. | A group's name in another type or ink, in forced upper case, or visible and not the name of its group. |
 
 ### 18.6 Accessibility criteria
 

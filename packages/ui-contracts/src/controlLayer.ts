@@ -1,6 +1,7 @@
 import {
   type CartularyDesignTokenVarName,
   cartularyDesignTokenReference,
+  cartularyTypeRoleCssText,
 } from "./designTokens";
 
 /**
@@ -589,6 +590,8 @@ const picturePart = (kind: CartularyPicturePartKind, state = "") =>
 
 const disabled = ':is(:disabled, [aria-disabled="true"])';
 const loading = '[aria-busy="true"]';
+// Only a button and an icon button wait for a request (Design §12.2).
+const waitingCommand = `:is([data-ct-control="button"], [data-ct-control="icon_button"])${loading}`;
 // Hover and pressed belong to an enabled control that is not loading.
 const responsive = `:not(:disabled, [aria-disabled="true"], ${loading})`;
 // A control is the chosen one by the attribute its role calls for: a tab or
@@ -668,23 +671,6 @@ const selectedIconButton = `${selector("icon_button", ["default"])}${chosen}`;
 const selectedMenuItem = `${selector("menu_item", ["default"])}${chosen}`;
 const selectedChip = `${selector("chip", cartularyControlTones.chip)}${chosen}`;
 
-function typography(role: "button" | "compact-metadata" | "ui") {
-  return (
-    [
-      "fontFamily",
-      "fontSize",
-      "fontWeight",
-      "lineHeight",
-      "letterSpacing",
-    ] as const
-  )
-    .map(
-      (property) =>
-        `  ${property.replace(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)}: ${token(`--ct-typography-${role}-${property}`)};`,
-    )
-    .join("\n");
-}
-
 /**
  * The block size of a default control (Design §8.3A). A padded button has it
  * at least and a field of one line exactly, so the two stand level in a row
@@ -713,14 +699,14 @@ const layoutRules = `:where([data-ct-control]) {
   cursor: pointer;
 }
 :where([data-ct-control="button"], [data-ct-control="icon_button"], [data-ct-control="chip"]) {
-${typography("button")}
+${cartularyTypeRoleCssText("button")}
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: ${token("--ct-spacing-xs")};
 }
 :where([data-ct-control="tab"], [data-ct-control="menu_item"]) {
-${typography("ui")}
+${cartularyTypeRoleCssText("ui")}
 }
 :where(${selector("button", ["primary"])}) {
 ${padded("primary")}
@@ -801,10 +787,10 @@ ${padded("danger")}
    role whole, in the muted ink (Design §12.5). */
 :where(fieldset[${cartularyFieldGroupAttribute}] > legend, [${cartularyFieldLabelAttribute}="field"]) {
   color: ${token("--ct-colors-ink-muted")};
-${typography("compact-metadata")}
+${cartularyTypeRoleCssText("compact-metadata")}
 }
 :where([${cartularyFieldLabelAttribute}="command"]) {
-${typography("button")}
+${cartularyTypeRoleCssText("button")}
 }
 /* A field's box, and its type: the value of a field is default interface
    text (Design §6.2). A field shrinks with its place. */
@@ -815,7 +801,7 @@ ${typography("button")}
   max-inline-size: 100%;
   padding: ${token("--ct-component-text-input-padding")};
   border-radius: ${token("--ct-component-text-input-rounded")};
-${typography("ui")}
+${cartularyTypeRoleCssText("ui")}
 }
 /* A field of one line is as high as a default control, whichever element
    draws it: a text input's line and a select's own line differ. A multiline
@@ -843,7 +829,7 @@ ${typography("ui")}
   border-radius: ${token("--ct-component-button-secondary-rounded")};
 }
 :where([${cartularyFileChooserAttribute}])::file-selector-button {
-${typography("button")}
+${cartularyTypeRoleCssText("button")}
 ${padded("secondary")}
   margin: 0;
   cursor: pointer;
@@ -1121,27 +1107,8 @@ const stateRules = [
   rule(`${selectedChip}:active${responsive}`, selectedPointer),
   rule(fileChooserButton(responsive, ":active"), secondaryButton.pressed),
   ...picturePartKinds.flatMap((kind) => picturePartPointer(kind, "pressed")),
-  ...controlPaints.flatMap((row) =>
-    row.loading === undefined
-      ? []
-      : [rule(selector(row.family, row.tones, loading), row.loading)],
-  ),
-  `[data-ct-control]${loading} {
-  cursor: progress;
-}`,
-  // A loading button shows a pending marker before its label. It is static,
-  // so it needs no reduced-motion form.
-  `:is([data-ct-control="button"], [data-ct-control="icon_button"])${loading}::before {
-  content: "";
-  flex: none;
-  inline-size: 0.55em;
-  block-size: 0.55em;
-  border: ${token("--ct-border-strong")};
-  border-color: currentColor;
-  transform: rotate(45deg);
-}`,
-  // Disabled comes last: its fill and ink win over loading and over
-  // selected. A chosen control keeps the cue that does not depend on colour
+  // Disabled follows the pointer states and selected, so its fill and ink win
+  // over theirs. A chosen control keeps the cue that does not depend on colour
   // (a tab its indicator, a menu item its weight), so it still reads as the
   // chosen one.
   ...controlPaints.map((row) =>
@@ -1153,6 +1120,28 @@ const stateRules = [
   rule(fileChooserButton(disabled), secondaryButton.disabled),
   `${fileChooserButton(disabled)} {
   cursor: not-allowed;
+}`,
+  // Loading comes last: a command that waits for its own request also says
+  // that it is unavailable, and it is drawn as waiting until the request ends
+  // (Design §12.3).
+  ...controlPaints.flatMap((row) =>
+    row.loading === undefined
+      ? []
+      : [rule(selector(row.family, row.tones, loading), row.loading)],
+  ),
+  `${waitingCommand} {
+  cursor: progress;
+}`,
+  // Its pending marker stands before its label. It is static, so it needs no
+  // reduced-motion form.
+  `${waitingCommand}::before {
+  content: "";
+  flex: none;
+  inline-size: 0.55em;
+  block-size: 0.55em;
+  border: ${token("--ct-border-strong")};
+  border-color: currentColor;
+  transform: rotate(45deg);
 }`,
   ...fieldRules,
   // A menu's surface (Design §12.2), and the band of an edge that cuts its
@@ -1173,9 +1162,11 @@ const stateRules = [
   `${menuSurface}[${cartularyMenuCutAttributes.start}][${cartularyMenuCutAttributes.end}] {
   box-shadow: ${menuCutBand("0.7rem")}, ${menuCutBand("-0.7rem")}, ${menuElevation};
 }`,
-  // The focus indicator is not among the transitioned properties, so it
-  // appears at once.
-  `[data-ct-control]:focus-visible, ${fileChooser}:focus-visible, [${cartularyChoiceAttribute}]:focus-visible {
+  // The one focus ring of the client. A place that is no part of the layer, a
+  // link, a disclosure or a region that scrolls, takes it with no
+  // specificity, so a surface that clips the ring can draw it inside an edge.
+  // The ring is not among the transitioned properties: it appears at once.
+  `:where(:focus-visible), [data-ct-control]:focus-visible, ${fileChooser}:focus-visible, [${cartularyChoiceAttribute}]:focus-visible {
   outline: ${token("--ct-component-focus-ring-border")};
   outline-offset: ${token("--ct-component-focus-ring-offset")};
 }`,

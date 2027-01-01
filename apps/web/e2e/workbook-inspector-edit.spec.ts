@@ -13,6 +13,7 @@ import {
   gridScrollportSelector,
   gridShellTestId,
   rowCellTestId,
+  saveStateTestId,
   timelineInspectorTestId,
   timelineScalarEditorTestId,
   workbookFocusAnchorTestId,
@@ -1648,6 +1649,114 @@ test("A Timeline cell editor opens on the text its cell shows while the server h
     "Submitted again",
     "Submitted from the inspector",
   ]);
+  await held.dispose();
+});
+
+test("A Timeline cell edit waits for the inspector's save of its record and is saved after it", async ({
+  page,
+}) => {
+  const f = await timelineSubmissionFixture(page, () => undefined);
+  const inspector = await f.edit();
+  const id = f.first.record_id;
+  const grid = committedGridCell(page, id, f.field);
+  const shown = page.getByTestId(rowCellTestId(id, f.field));
+  const editor = page.getByTestId(
+    timelineScalarEditorTestId({
+      fieldKey: f.field,
+      recordId: id,
+      surface: "grid",
+    }),
+  );
+  const saved = async () =>
+    (await queryViewRows(page, f.incident, timelineViewSchemaId)).find(
+      (row) => row.record_id === id,
+    );
+  // Every write of the record, with the version it was based on.
+  const sent: { readonly value: unknown; readonly base: number }[] = [];
+  let hold = responseBarrier(page);
+  let answer: "server" | "lost" = "server";
+  const held = await installOwnedRoute(
+    page,
+    `**/api/v1/records/${id}`,
+    async (route) => {
+      if (route.request().method() !== "PATCH") {
+        await route.fallback();
+        return;
+      }
+      const body = route.request().postDataJSON();
+      sent.push({
+        value: body.changes[0]?.value,
+        base: body.base_row_version,
+      });
+      // Only the inspector's write is held; what follows it is not.
+      if (body.changes[0]?.value !== "From the inspector") {
+        await route.continue();
+        return;
+      }
+      if (!(await awaitResponseBarrier(route, hold.promise))) return;
+      if (answer === "lost") {
+        await route.fetch();
+        await route.abort("failed");
+      } else await route.continue();
+    },
+    () => hold.cancel(),
+  );
+  const inspect = async () => {
+    await inspector.fill("From the inspector");
+    await page
+      .getByTestId(genericEditSubmitTestId(timelineViewSchemaId))
+      .click();
+    await expectCellWriteMarker(grid, "pending");
+  };
+  const edit = async (value: string) => {
+    await shown.click();
+    await expect(editor).toBeFocused();
+    await editor.fill(value);
+    await editor.press("Enter");
+    await expect(editor).toHaveCount(0);
+    await expect(shown).toHaveText(value);
+    await expectCellWriteMarker(grid, "pending");
+  };
+
+  await inspect();
+  await expect.poll(() => sent.length).toBe(1);
+  const before = (await saved())?.row_version ?? 0;
+  await edit("From the grid");
+  hold.release();
+  // The later edit wins over the analyst's own earlier one, without asking.
+  await expectCellWriteSettled(grid);
+  await expect(shown).toHaveText("From the grid");
+  await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
+  expect(sent).toEqual([
+    { value: "From the inspector", base: before },
+    { value: "From the grid", base: before + 1 },
+  ]);
+  expect((await saved())?.cells[f.field]?.value).toBe("From the grid");
+
+  // The server applies the next save and its answer is lost. The client
+  // cannot know that, so the edit waits until the analyst has recovered it.
+  hold = responseBarrier(page);
+  answer = "lost";
+  await inspect();
+  await expect.poll(() => sent.length).toBe(3);
+  await edit("After the recovery");
+  hold.release();
+  const resend = page
+    .getByTestId(timelineInspectorTestId())
+    .getByRole("button", { name: "Send again: Data Source", exact: true });
+  await expect(resend).toBeVisible();
+  expect(sent).toHaveLength(3);
+  answer = "server";
+  await resend.click();
+  await expectCellWriteSettled(grid);
+  await expect(shown).toHaveText("After the recovery");
+  await expect(page.getByTestId(saveStateTestId())).toHaveText("Saved");
+  expect(sent.slice(2)).toEqual([
+    { value: "From the inspector", base: before + 2 },
+    { value: "From the inspector", base: before + 2 },
+    { value: "After the recovery", base: before + 3 },
+  ]);
+  expect((await saved())?.cells[f.field]?.value).toBe("After the recovery");
   await held.dispose();
 });
 

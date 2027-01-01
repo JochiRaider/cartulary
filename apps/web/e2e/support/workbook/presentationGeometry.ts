@@ -833,6 +833,8 @@ export async function expectNetworkAnalysisGraphRoom(
  * whole, and a result entry is one line that keeps its complete text.
  */
 export async function expectNetworkAnalysisSavedGraphsGeometry(page: Page) {
+  // The ring is for visible focus, which the browser grants after a key.
+  await page.keyboard.press("Shift");
   await page.getByTestId(networkAnalysisTestId("saved-graph-create")).focus();
   const measured = await page.evaluate(
     ({ createSelector, panelSelector, workspaceSelector }) => {

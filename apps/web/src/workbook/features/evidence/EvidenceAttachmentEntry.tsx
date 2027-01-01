@@ -1,10 +1,8 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
 import { useId, useRef } from "react";
 import { Button, FileInput } from "../../../shared/controls/controls";
-import {
-  workbookGridActionLayoutStyle,
-  workbookTypography,
-} from "../../components/workbookFormStyles";
+import { workbookGridActionLayoutStyle } from "../../components/workbookFormStyles";
 
 /** A chooser owns its invocation until change/cancel, including after React detachment. */
 export function useEvidenceFilePicker(
@@ -138,7 +136,7 @@ const dropStyle = {
   minInlineSize: 0,
 } satisfies CSSProperties;
 const messageStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   margin: 0,
   color: "var(--ct-colors-ink-muted)",
 } satisfies CSSProperties;

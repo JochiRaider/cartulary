@@ -13,6 +13,7 @@ import {
   gridShellTestId,
   incidentLandingTestId,
   relationshipItemsTestId,
+  relationshipOverflowButtonTestId,
   rowCellTestId,
   rowHistoryOpenButtonTestId,
   rowHistoryPanelTestId,
@@ -41,6 +42,8 @@ import {
 import type { Locator, Page, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { csrfHeaders } from "./support/auth/browserSession";
+import { installVisualPreferences } from "./support/auth/visualPreferences";
+import { collectionActionsPayload } from "./support/entities/mentions";
 import { createIncident } from "./support/incidents/fixtures";
 import { createIncidentMemberUser } from "./support/incidents/memberships";
 import { responseBarrier } from "./support/runtime/cleanup";
@@ -3194,4 +3197,186 @@ test("Timeline paste, fill, Clear contents and tag assignment mark each target c
     await expect(tagCell(id)).toContainText("held-tag");
   }
   await held.dispose();
+});
+
+/**
+ * Focuses each control that stands in a cell of the Timeline's grid, after a
+ * key, and measures its focus ring against what the cell shows of it: the
+ * cell's own box less whatever an ancestor inside the cell cuts away.
+ */
+async function ringsInCells(page: Page) {
+  await page.keyboard.press("Shift");
+  return page
+    .getByTestId(gridShellTestId(timelineViewSchemaId))
+    .evaluate((grid) => {
+      const controls = [
+        ...grid.querySelectorAll<HTMLElement>(
+          ':is([role="gridcell"], [role="rowheader"], [role="columnheader"]) :is(button, a[href], summary, input[type="checkbox"]):not(:disabled, [aria-hidden="true"])',
+        ),
+      ].filter((control) => control.getClientRects().length > 0);
+      return controls.map((control) => {
+        control.focus({ preventScroll: true });
+        const style = getComputedStyle(control);
+        const width = Number.parseFloat(style.outlineWidth);
+        const offset = Number.parseFloat(style.outlineOffset);
+        const box = control.getBoundingClientRect();
+        const reach = offset + width;
+        const shown = { top: -1e9, left: -1e9, right: 1e9, bottom: 1e9 };
+        for (
+          let place = control.parentElement;
+          place;
+          place = place.parentElement
+        ) {
+          const isCell = /^(?:gridcell|rowheader|columnheader)$/u.test(
+            place.getAttribute("role") ?? "",
+          );
+          const held = place.getBoundingClientRect();
+          const cuts = getComputedStyle(place);
+          // An inline box cuts nothing, whatever its overflow says.
+          const cutsInline = cuts.overflowX !== "visible";
+          const cutsBlock = cuts.overflowY !== "visible";
+          if (!isCell && cuts.display === "inline") continue;
+          if (isCell || cutsInline) {
+            shown.left = Math.max(shown.left, held.left);
+            shown.right = Math.min(shown.right, held.right);
+          }
+          if (isCell || cutsBlock) {
+            shown.top = Math.max(shown.top, held.top);
+            shown.bottom = Math.min(shown.bottom, held.bottom);
+          }
+          if (isCell) break;
+        }
+        // The label's drawn ink against the ring's inner edge. A line box is
+        // taller than its glyphs, so the ink is measured from the baseline.
+        const pen = document.createElement("canvas").getContext("2d");
+        if (pen === null) throw new Error("A canvas context is required.");
+        let label: number | null = null;
+        const texts = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+        for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+          const holder = text.parentElement;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const line = range.getBoundingClientRect();
+          if (holder === null || line.width === 0) continue;
+          const type = getComputedStyle(holder);
+          pen.font = `${type.fontWeight} ${type.fontSize} ${type.fontFamily}`;
+          const ink = pen.measureText(text.textContent ?? "");
+          const baseline = line.top + ink.fontBoundingBoxAscent;
+          // An elided label ends at the box that elides it.
+          const end = Math.min(
+            line.right,
+            type.overflowX === "visible"
+              ? line.right
+              : holder.getBoundingClientRect().right,
+          );
+          label = Math.min(
+            label ?? Number.POSITIVE_INFINITY,
+            baseline - ink.actualBoundingBoxAscent - (box.top - offset),
+            box.bottom + offset - baseline - ink.actualBoundingBoxDescent,
+            line.left - (box.left - offset),
+            box.right + offset - end,
+          );
+        }
+        return {
+          name:
+            control.getAttribute("aria-label") ??
+            control.textContent?.trim() ??
+            "",
+          control: control.dataset.ctControl ?? control.tagName.toLowerCase(),
+          focused: document.activeElement === control,
+          ring: `${style.outlineStyle} ${width}px`,
+          offset,
+          // How far the ring stays inside what its cell shows, on the side
+          // with the least room.
+          inside: Math.min(
+            box.top - reach - shown.top,
+            box.left - reach - shown.left,
+            shown.right - box.right - reach,
+            shown.bottom - box.bottom - reach,
+          ),
+          label,
+        };
+      });
+    });
+}
+
+test("A control in a grid cell shows its whole focus ring inside the cell in every density", async ({
+  page,
+  testActor,
+}) => {
+  test.setTimeout(180_000);
+  const preferences = await installVisualPreferences(page, testActor.user_id);
+  await viewportSettlesAt(page, { width: 1440, height: 900 });
+  const incidentId = await createIncident(
+    page,
+    uniqueIncidentKey("CELL-RINGS"),
+    "Focus rings in grid cells",
+  );
+  const row = await createViewRow(page, incidentId, timelineViewSchemaId, {
+    client_txn_id: uniqueTxn("cell-rings"),
+    [synopsis]: "A fact with a control in its cells",
+    "timeline.host_refs": collectionActionsPayload(["first-host?", "second"]),
+    "timeline.tags": {
+      kind: "collection_actions_v1",
+      actions: [
+        { op: "add_tag", tag_name: "triage" },
+        { op: "add_tag", tag_name: "second" },
+        { op: "add_tag", tag_name: "third" },
+      ],
+    },
+  });
+  const id = row.record_id;
+  for (const density of ["compact", "default", "comfortable"] as const) {
+    preferences.select(density);
+    await openTimeline(page, incidentId);
+    await showTimelineCollectionColumns(page, ["Tags", "Hosts"]);
+    // Another analyst's save in the same field puts the mark in the cell.
+    await selectCell(page, id);
+    await page.keyboard.type(`My ${density} draft`);
+    const held = await holdBrowserRequest(page, {
+      method: "PATCH",
+      path: `/api/v1/records/${id}`,
+    });
+    await page.keyboard.press("Tab");
+    await held.waitForHit;
+    await externalPatch(page, incidentId, id, synopsis, `Saved at ${density}`);
+    held.release();
+    const mark = page.getByTestId(conflictMarkerTestId(id, synopsis));
+    await expect(mark).toBeVisible();
+    await held.dispose();
+
+    // The grid renders the columns in view, so each group is measured there.
+    const rings: Awaited<ReturnType<typeof ringsInCells>> = [];
+    for (const targetTestId of [
+      conflictMarkerTestId(id, synopsis),
+      relationshipOverflowButtonTestId(id, "timeline.tags"),
+    ]) {
+      await scrollGridTargetIntoView({
+        page,
+        surface: timelineViewSchemaId,
+        targetTestId,
+      });
+      rings.push(...(await ringsInCells(page)));
+    }
+    const names = rings.map(({ name }) => name);
+    for (const name of [
+      "Conflict on Activity Synopsis",
+      "Add tags token",
+      "Inspect tag: second",
+      "Inspect 2 more tags",
+      "Create timeline row",
+    ])
+      expect(names, density).toContain(name);
+    for (const ring of rings) {
+      const at = `${density}: ${ring.name} (${ring.control})`;
+      expect.soft(ring.focused, `${at} takes focus`).toBe(true);
+      expect.soft(ring.ring, at).toBe("solid 2px");
+      expect.soft(ring.inside, `${at} ring in its cell`).toBeGreaterThan(-0.05);
+      if (ring.control !== "input") {
+        expect.soft(ring.offset, `${at} ring in its box`).toBeLessThan(0);
+        if (ring.label !== null)
+          expect.soft(ring.label, `${at} label`).toBeGreaterThan(-0.05);
+      }
+    }
+  }
 });

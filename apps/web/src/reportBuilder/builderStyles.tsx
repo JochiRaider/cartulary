@@ -62,12 +62,6 @@ ${root} :is(.rb-canvas-title-input, .rb-drawing-label-input, .rb-image-label-inp
   min-block-size: 32px;
 }
 
-${root} :is(.rb-canvas-title-input, .rb-drawing-label-input, .rb-image-label-input):focus-visible,
-${root} [tabindex]:focus-visible {
-  outline: ${cssToken("--ct-component-focus-ring-border")};
-  outline-offset: ${cssToken("--ct-component-focus-ring-offset")};
-}
-
 ${root} .rb-list {
   list-style: none;
   margin: 0;

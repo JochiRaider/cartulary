@@ -1,3 +1,4 @@
+import { cartularyTypeRoleStyle } from "@cartulary/ui-contracts";
 import {
   type FocusEvent,
   type RefObject,
@@ -10,7 +11,6 @@ import {
 } from "react";
 import { Button, DisclosureSummary } from "../../../shared/controls/controls";
 import { Icon } from "../../../shared/controls/icons";
-import { workbookTypography } from "../../components/workbookFormStyles";
 import {
   EvidenceFileRecovery,
   EvidenceVerificationProgress,
@@ -229,7 +229,7 @@ export function TimelineAttachmentFeedback({
             ...workbookSurfaceFeedbackStyle,
             flexShrink: 0,
             scrollPaddingBlock: "var(--ct-spacing-xs)",
-            ...workbookTypography("ui"),
+            ...cartularyTypeRoleStyle("ui"),
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && open) {

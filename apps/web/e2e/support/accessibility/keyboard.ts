@@ -170,9 +170,15 @@ export async function expectKeyboardFocusReachesTestId(
   expect(visited).toContain(testId);
 }
 
+/**
+ * The focus a reader sees who works by key. The ring is for visible focus
+ * (Design §12.2), which the browser grants after a key and withholds after a
+ * pointer press; Shift is a key that no control acts on.
+ */
 export async function expectVisibleFocus(locator: Locator) {
   await expect(locator).toHaveCount(1);
   await expect(locator).toBeVisible();
+  await locator.page().keyboard.press("Shift");
   await expect
     .poll(async () => {
       await locator.focus();

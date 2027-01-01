@@ -56,11 +56,6 @@ export function AppRoot({
             scroll-margin-block-end: var(--cartulary-grid-scroll-margin-block-end);
           }
 
-          .cartulary-shell :where(button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])):focus {
-            outline: var(--ct-component-focus-ring-border);
-            outline-offset: var(--ct-component-focus-ring-offset);
-          }
-
         `}
       </style>
       <App

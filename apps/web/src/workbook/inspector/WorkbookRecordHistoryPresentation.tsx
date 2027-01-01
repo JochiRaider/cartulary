@@ -1,4 +1,5 @@
 import {
+  cartularyTypeRoleStyle,
   rowHistoryActionTestId,
   rowHistoryDeleteButtonTestId,
   rowHistoryDestructiveCancelButtonTestId,
@@ -23,7 +24,6 @@ import type {
   RecordHistoryData,
   RecordHistoryItem,
 } from "../adapters/workbookHistoryResponse";
-import { workbookTypography } from "../components/workbookFormStyles";
 import { useHistoryActionPermission } from "../history/WorkbookHistoryContext";
 import type {
   RecordHistoryRollbackAction,
@@ -572,7 +572,7 @@ const recordActionsStyle = {
   paddingBlockStart: "var(--ct-spacing-sm)",
 } satisfies CSSProperties;
 const recordActionsTitleStyle = {
-  ...workbookTypography("section-heading"),
+  ...cartularyTypeRoleStyle("section-heading"),
   margin: 0,
 } satisfies CSSProperties;
 
@@ -593,7 +593,7 @@ const rollbackChoiceStyle = {
   justifyItems: "start",
 } satisfies CSSProperties;
 const scopeStyle = {
-  ...workbookTypography("compact-metadata"),
+  ...cartularyTypeRoleStyle("compact-metadata"),
   color: "var(--ct-colors-ink-muted)",
   margin: 0,
 } satisfies CSSProperties;

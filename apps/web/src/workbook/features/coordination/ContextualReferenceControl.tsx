@@ -9,6 +9,7 @@ import { useSelectedReferenceRemovalFocus } from "../../components/useSelectedRe
 import { WorkbookAuthoringReferencePicker } from "../../components/WorkbookAuthoringReferencePicker";
 import { workbookReferenceIdentityStyle } from "../../components/workbookFormStyles";
 import { WorkbookCandidateAuthorityContext } from "../../hooks/useWorkbookCandidateDiscovery";
+import { visuallyHiddenStyle } from "../../utils/workbookStyles";
 import {
   type ContextualCreateDraft,
   contextualReferenceIds,
@@ -56,7 +57,6 @@ export function ContextualReferenceControl({
   return (
     <FieldGroup
       ref={group}
-      aria-label={`${field.label} selected references`}
       data-reference-focus-fallback
       tabIndex={-1}
       style={{
@@ -64,7 +64,10 @@ export function ContextualReferenceControl({
         gap: "0.5rem",
       }}
     >
-      <span>{field.label}</span>
+      <legend>
+        {field.label}{" "}
+        <span style={visuallyHiddenStyle}>selected references</span>
+      </legend>
       {ids.length ? (
         <ul>
           {ids.map((id) => (

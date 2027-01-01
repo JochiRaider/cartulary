@@ -1,4 +1,5 @@
 import {
+  cartularyTypeRoleStyle,
   type EvidenceAccessContext,
   evidenceAccessMessageTestId,
   evidenceAccessStateTestId,
@@ -7,10 +8,7 @@ import {
 } from "@cartulary/ui-contracts";
 import type { CSSProperties } from "react";
 import { Button } from "../../../shared/controls/controls";
-import {
-  workbookGridActionLayoutStyle,
-  workbookTypography,
-} from "../../components/workbookFormStyles";
+import { workbookGridActionLayoutStyle } from "../../components/workbookFormStyles";
 import type {
   EvidenceAccessPresentation,
   EvidenceOperationKind,
@@ -156,11 +154,11 @@ const buttonRowStyle = {
   gap: "var(--ct-spacing-xs)",
 } satisfies CSSProperties;
 const accessHeadingStyle = {
-  ...workbookTypography("section-heading"),
+  ...cartularyTypeRoleStyle("section-heading"),
   margin: 0,
 } satisfies CSSProperties;
 export const evidenceMessageStyle = {
-  ...workbookTypography("metadata"),
+  ...cartularyTypeRoleStyle("metadata"),
   margin: 0,
   color: "var(--ct-colors-ink-muted)",
   overflowWrap: "anywhere",

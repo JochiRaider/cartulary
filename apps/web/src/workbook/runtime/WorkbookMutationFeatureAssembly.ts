@@ -108,6 +108,7 @@ export type WorkbookMutationFeatureHost = {
   rememberClientTransaction(id: string): void;
   resolveSocketClientTxn(id: string): boolean;
   registerConflict(input: WorkbookConflictRegistration): void;
+  requestDrain(): void;
 };
 
 /** Fixed composition; no callbacks run until the completed feature set is returned. */
@@ -398,6 +399,14 @@ export function assembleWorkbookMutationFeatures(
         },
         accepted: (row) =>
           history.acceptVersion(row.record_id, row.row_version),
+        acknowledged: (intent, accepted) =>
+          host.drivers.acceptPredecessor({
+            viewSchemaId: intent.viewSchemaId,
+            previous: intent.baseline,
+            accepted,
+            fieldKeys: intent.changes.map((change) => change.field_key),
+          }),
+        released: () => host.requestDrain(),
       },
     );
   const partyLinks: WorkbookPartyLinkOperationOwner =
