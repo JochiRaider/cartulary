@@ -1524,6 +1524,7 @@ By risk if left, the order is R-1, R-7, R-12, R-8, R-2, R-5, R-4, R-3, R-6, R-10
 | 2026-12-31 | `make ci` with the repair of F-84, run by other threads | Read from the records of two runs; this thread ran neither. Both started from `main@dea6cb00f`, which holds the repair of F-84 (`753c37df9`) and the raised claim of F-83 (`760560742`). In both, `web.design.accessibility.metadata_editing` ran fresh and passes. Each run fails as a whole, for one other browser row and the summary of its target. The report builder thread's run (`main-ci1`, 1,608 s, clean tree): 2,990 of 2,991 rows pass; `module.networkflow.browser_stateful.graph_view_room_states` fails, and passed three times when that thread ran it again (`main-ci1-alone-r01` to `-r03`). The single-baseline thread's run (`20270101T020704Z-p1422009`, 1,859 s, with that thread's pending change): 2,988 of 2,989 rows pass; `module.workbook.accessibility.coordination_create_authoring_recovery` reached its time limit beside another session's runs, and passed when that thread ran it again. The causes were not examined here. `main` has moved since, and no `make ci` on a later commit was found. |
 | 2027-01-01 | `make ci` with the content coding of HTTP answers | On the owner's word "Yes run make ci". Run on `main@84c9fea15`, the commit of §21 and §22 (`main-ci-4`, 1,741 s): 545 units and 2,997 rows, all passed; 163 units were reused from the exact cache. All 557 cleanup steps completed, and the scan of the retained files for secrets passes. It holds the browser rows that §21.10 had left unrun, and `6f6d63ad0`, a Network Analysis change that landed just before the commit. While it ran, another thread's documents were pending in the checkout and landed as `a1777eb32`; that commit changes files under `docs/` only, so the run read the code that `main` holds now. Not in it: the visual suite and `make release-check`. |
 | 2027-01-01 | PX-1: what a proxy in front may do to an answer | Adopted on the owner's word "Yes, adopt PX-1" and built. §21.12 has the words, §21.13 the build, the runs and what stays open. Committed the same day on the owner's word "Yes, Run make check, then commit the proxy rule to main", after `px1-check`. |
+| 2027-01-01 | `make ci` with the header of PX-1 | On the owner's word "Yes, run make ci on main". Run on `main@0467590f6`, the commit of PX-1, with a clean tree before and after (`main-ci-5`, 1,730 s on a quiet host): 545 units and 2,998 rows, all passed; 364 units were reused from the exact cache, none of them with a browser row. All 312 cleanup steps completed, and the scan of the retained files for secrets passes. It also holds `854e3e832` and `352d39fbc`, two changes of the web client by another thread. Not in it: the visual suite and `make release-check`. |
 
 ### 17.11 Considered and not planned
 
@@ -2552,6 +2553,7 @@ So neither way of §21.11 is enough alone. The header does not hold nginx and Ap
 | Every `make check` row that the boundary policy, the threat model and the OpenAPI document and change set reach, 128 (`px1b-aff`) | Pass |
 | `lint` for Go, types, the frontend and the backend boundary; `source-check` for generated files, schemas and the catalog; `generate`; `lint-markdown` | Pass |
 | `make check` on `352d39fbc` with this change (`px1-check`, 1,118 s): 405 units and 2,141 rows, of which 192 units came from the exact cache | Pass |
+| `make ci` on the commit, `main@0467590f6` (`main-ci-5`, §17.10): 545 units and 2,998 rows. Its 647 browser rows all ran fresh, so each of them met the new header | Pass |
 
 One new check failed in its first run, and the check was wrong, not the product. It expected `405` for an undeclared method on every path. The reference pack family authenticates before it resolves a method (Core 01 §17.4), so the answer there is `401`. The header was right on every operation.
 
@@ -2561,7 +2563,7 @@ One new check failed in its first run, and the check was wrong, not the product.
 
 - Nothing in the product can see what a proxy does. REQ-04-180 rests on the operator and the README's check.
 - HAProxy, Caddy and Cloudflare are judged by their source or documentation alone.
-- `make ci` and `make release-check` were not run on this change. The browser rows beyond the 12 above have not met the new header.
+- `make release-check` and the visual suite were not run on this change.
 
 ## 22. Cleanup item for the next schema change: the last two `citext` columns (deferred 2027-01-01)
 
