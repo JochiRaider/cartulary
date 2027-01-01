@@ -27,8 +27,6 @@ type service struct {
 // RegisterRoutes binds the saved-view routes for central admission (Core 01
 // REQ-01-707): the registry authenticates by each operation's declared
 // security and admits incident_id and saved_view_id before a handler runs.
-// Every resolved response of the two reads, failures included, carries
-// Cache-Control: no-store (REQ-01-144B).
 func RegisterRoutes() httpapi.RouteRegistrar {
 	return func(mux *http.ServeMux, deps httpapi.DependencySet) error {
 		service, err := newService(deps)
@@ -41,7 +39,7 @@ func RegisterRoutes() httpapi.RouteRegistrar {
 			"getIncidentSavedView":    service.handleGet,
 			"listIncidentSavedViews":  service.handleList,
 			"patchIncidentSavedView":  service.handlePatch,
-		}, httpapi.NoStore("getIncidentSavedView", "listIncidentSavedViews"))
+		})
 	}
 }
 

@@ -398,7 +398,7 @@
                 "schema": {
                   "type": "string",
                   "enum": [
-                    "no-store"
+                    "no-store, no-transform"
                   ]
                 }
               },

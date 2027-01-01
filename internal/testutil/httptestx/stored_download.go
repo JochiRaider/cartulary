@@ -35,7 +35,7 @@ func (d StoredDownload) Check(t testing.TB) {
 			defer resp.Body.Close()
 			if resp.StatusCode != 200 || resp.ContentLength != d.Size || resp.Header.Get("Content-Type") != d.MediaType ||
 				!strings.HasPrefix(resp.Header.Get("Content-Disposition"), "attachment;") ||
-				resp.Header.Get("Cache-Control") != "no-store" || resp.Header.Get("X-Content-Type-Options") != "nosniff" ||
+				resp.Header.Get("Cache-Control") != APICacheControl || resp.Header.Get("X-Content-Type-Options") != "nosniff" ||
 				resp.Header.Get("Content-Security-Policy") != "sandbox; default-src 'none'" {
 				t.Fatalf("%s download headers: %d, length %d, type %q, policy %q", scenario, resp.StatusCode, resp.ContentLength, resp.Header.Get("Content-Type"), resp.Header.Get("Content-Security-Policy"))
 			}

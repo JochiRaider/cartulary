@@ -57,7 +57,7 @@ func TestWriteAttachmentHeadersAndBody(t *testing.T) {
 		"Content-Type":            "application/pdf",
 		"Content-Disposition":     `attachment; filename=release-1.pdf`,
 		"Content-Length":          "150000",
-		"Cache-Control":           "no-store",
+		"Cache-Control":           "", // the platform's, for every answer under /api
 		"X-Content-Type-Options":  "nosniff",
 		"Content-Security-Policy": "sandbox; default-src 'none'",
 	}

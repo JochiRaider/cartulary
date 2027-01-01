@@ -236,7 +236,7 @@ func (registry *RouteRegistry) Bind(
 	operationID string,
 	handler http.HandlerFunc,
 ) error {
-	return registry.bind(mux, ownerID, operationID, handler, AdmissionOwner, nil, OwnerOrder{}, false)
+	return registry.bind(mux, ownerID, operationID, handler, AdmissionOwner, nil, OwnerOrder{})
 }
 
 // BindAdmitted binds a centrally admitted operation (REQ-01-707): after route
@@ -254,13 +254,10 @@ func (registry *RouteRegistry) BindAdmitted(
 	handler http.HandlerFunc,
 	authenticator Authenticator,
 ) error {
-	return registry.bind(mux, ownerID, operationID, handler, AdmissionCentral, authenticator, OwnerOrder{}, false)
+	return registry.bind(mux, ownerID, operationID, handler, AdmissionCentral, authenticator, OwnerOrder{})
 }
 
-// bind binds one operation. With noStore, every response the resolved
-// operation writes carries Cache-Control: no-store, from its authentication
-// and path-parameter failures to its handler's own responses. Route
-// resolution's 405, which belongs to no operation (REQ-01-707), does not.
+// bind binds one operation.
 func (registry *RouteRegistry) bind(
 	mux *http.ServeMux,
 	ownerID string,
@@ -269,7 +266,6 @@ func (registry *RouteRegistry) bind(
 	mode AdmissionMode,
 	authenticator Authenticator,
 	order OwnerOrder,
-	noStore bool,
 ) error {
 	if registry == nil {
 		return errors.New("public route registry is required")
@@ -311,45 +307,10 @@ func (registry *RouteRegistry) bind(
 		}
 		handler = admitOperation(requirement, authenticator, operationID, parameters, order.Gate, handler)
 	}
-	resolved := withOperationMetadata(operation, handler)
-	if noStore {
-		resolved = withNoStore(resolved)
-	}
-	mux.HandleFunc(operation.Pattern, registry.methodNotAllowedFor(operation, resolved))
+	mux.HandleFunc(operation.Pattern, registry.methodNotAllowedFor(operation, withOperationMetadata(operation, handler)))
 	registry.active[operationID] = cloneContractOperation(operation)
 	registry.modes[operationID] = mode
 	return nil
-}
-
-// withNoStore sets Cache-Control: no-store before any admission stage or the
-// handler writes.
-func withNoStore(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		next(w, r)
-	}
-}
-
-// BindOption adjusts how BindAdmittedOwnerRoutes binds an owner's operations.
-type BindOption func(*bindOptions)
-
-type bindOptions struct {
-	noStore map[string]struct{}
-}
-
-// NoStore marks operations whose every resolved response carries
-// Cache-Control: no-store, failures included, as Core 01 REQ-01-144B and
-// REQ-01-151.1 require of the saved-view reads and workbook startup. Binding
-// fails for an operation the owner does not bind.
-func NoStore(operationIDs ...string) BindOption {
-	return func(options *bindOptions) {
-		if options.noStore == nil {
-			options.noStore = make(map[string]struct{}, len(operationIDs))
-		}
-		for _, operationID := range operationIDs {
-			options.noStore[operationID] = struct{}{}
-		}
-	}
 }
 
 func withOperationMetadata(operation ContractOperation, handler http.HandlerFunc) http.HandlerFunc {
@@ -379,22 +340,10 @@ func BindAdmittedOwnerRoutes(
 	deps DependencySet,
 	ownerID string,
 	handlers map[string]http.HandlerFunc,
-	options ...BindOption,
 ) error {
 	registry, err := dependencyRouteRegistry(deps)
 	if err != nil {
 		return err
-	}
-	var settings bindOptions
-	for _, option := range options {
-		if option != nil {
-			option(&settings)
-		}
-	}
-	for operationID := range settings.noStore {
-		if _, bound := handlers[operationID]; !bound {
-			return fmt.Errorf("owner %q marks operation %q no-store without binding it", ownerID, operationID)
-		}
 	}
 	operationIDs := make([]string, 0, len(handlers))
 	for operationID := range handlers {
@@ -402,8 +351,7 @@ func BindAdmittedOwnerRoutes(
 	}
 	sort.Strings(operationIDs)
 	for _, operationID := range operationIDs {
-		_, noStore := settings.noStore[operationID]
-		if err := registry.bind(mux, ownerID, operationID, handlers[operationID], AdmissionCentral, deps.Authenticator, OwnerOrder{}, noStore); err != nil {
+		if err := registry.bind(mux, ownerID, operationID, handlers[operationID], AdmissionCentral, deps.Authenticator, OwnerOrder{}); err != nil {
 			return err
 		}
 	}
@@ -444,7 +392,7 @@ func BindAdmittedOwnerOrderRoutes(mux *http.ServeMux, deps DependencySet, order 
 	}
 	sort.Strings(operationIDs)
 	for _, operationID := range operationIDs {
-		if err := registry.bind(mux, order.OwnerID, operationID, order.Handlers[operationID], AdmissionCentral, deps.Authenticator, order, false); err != nil {
+		if err := registry.bind(mux, order.OwnerID, operationID, order.Handlers[operationID], AdmissionCentral, deps.Authenticator, order); err != nil {
 			return err
 		}
 	}

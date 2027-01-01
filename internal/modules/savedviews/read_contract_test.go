@@ -47,9 +47,7 @@ func TestSavedViewIndependentReadContract_Integration(t *testing.T) {
 	endpoint := harness.Server.HTTP.URL + "/api/v1/incidents/" + id + "/saved-views"
 	read := func(suffix string, cookie *http.Cookie) map[string]any {
 		response := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, endpoint+suffix, nil, httptestx.WithCookies(cookie))
-		if response.Header.Get("Cache-Control") != "no-store" {
-			t.Fatal("read must be no-store")
-		}
+		httptestx.RequireAPICacheControl(t, response)
 		return httptestx.RequireSuccessEnvelope(t, response, http.StatusOK)
 	}
 	type storedState struct {
@@ -407,26 +405,30 @@ func TestSavedViewRouteAdmissionOrder_Integration(t *testing.T) {
 		requireMethodNotAllowed(t, send(http.MethodPost, item, admin, map[string]any{}), http.MethodDelete, http.MethodGet, http.MethodPatch)
 		httptestx.RequireErrorEnvelope(t, send(http.MethodGet, item+"/unknown", admin, nil), http.StatusNotFound, "route_not_found")
 	})
-	t.Run("every resolved read response is no-store", func(t *testing.T) {
-		// Core 01 REQ-01-144B: authentication, path-parameter, visibility and
-		// query failures carry no-store like the success; the mutations do not.
-		requireNoStore := func(t testing.TB, response *http.Response, want string) {
+	t.Run("every response carries the one Cache-Control", func(t *testing.T) {
+		// Core 01 REQ-01-144B and REQ-01-730: authentication, CSRF,
+		// path-parameter, visibility, query and body failures carry the field
+		// like a success, and the mutations like the reads.
+		require := func(response *http.Response, status int) {
 			t.Helper()
 			defer response.Body.Close()
-			if got := response.Header.Get("Cache-Control"); got != want {
-				t.Fatalf("%s %s Cache-Control = %q, want %q", response.Request.Method, response.Request.URL.Path, got, want)
+			if response.StatusCode != status {
+				t.Fatalf("%s %s = %d, want %d", response.Request.Method, response.Request.URL.Path, response.StatusCode, status)
 			}
+			httptestx.RequireAPICacheControl(t, response)
 		}
 		for _, path := range []string{collection, item} {
-			requireNoStore(t, httptestx.DoJSON(t, client, http.MethodGet, base+path, nil), "no-store")
-			requireNoStore(t, send(http.MethodGet, path, admin, nil), "no-store")
-			requireNoStore(t, send(http.MethodGet, path+"?limit=0&page=1", admin, nil), "no-store")
-			requireNoStore(t, send(http.MethodGet, path, outsiderLogin, nil), "no-store")
+			require(httptestx.DoJSON(t, client, http.MethodGet, base+path, nil), http.StatusUnauthorized)
+			require(send(http.MethodGet, path, admin, nil), http.StatusOK)
+			require(send(http.MethodGet, path+"?limit=0&page=1", admin, nil), http.StatusBadRequest)
+			require(send(http.MethodGet, path, outsiderLogin, nil), http.StatusNotFound)
 		}
-		requireNoStore(t, send(http.MethodGet, pathFor("not-an-incident", savedViewID, false), admin, nil), "no-store")
-		requireNoStore(t, send(http.MethodGet, pathFor(incidentID, "not-a-saved-view", true), admin, nil), "no-store")
-		requireNoStore(t, send(http.MethodGet, missingItem, admin, nil), "no-store")
-		requireNoStore(t, send(http.MethodPatch, missingItem, admin, patchBody), "")
+		require(send(http.MethodGet, pathFor("not-an-incident", savedViewID, false), admin, nil), http.StatusNotFound)
+		require(send(http.MethodGet, pathFor(incidentID, "not-a-saved-view", true), admin, nil), http.StatusNotFound)
+		require(send(http.MethodGet, missingItem, admin, nil), http.StatusNotFound)
+		require(send(http.MethodPatch, missingItem, admin, patchBody), http.StatusNotFound)
+		require(send(http.MethodPost, collection, admin, []any{1}), http.StatusBadRequest)
+		require(httptestx.DoJSON(t, client, http.MethodPost, base+collection, map[string]any{}, httptestx.WithCookies(admin.Session)), http.StatusForbidden)
 	})
 	t.Run("visibility precedes route handling", func(t *testing.T) {
 		for _, route := range routes {

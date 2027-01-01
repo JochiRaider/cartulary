@@ -51,7 +51,6 @@ func WriteAttachment(w http.ResponseWriter, attachment Attachment) {
 	header.Set("Content-Type", attachment.MediaType)
 	header.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": attachment.Filename}))
 	header.Set("Content-Length", strconv.FormatInt(attachment.Size, 10))
-	header.Set("Cache-Control", "no-store")
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	w.WriteHeader(http.StatusOK)

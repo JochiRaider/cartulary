@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/JochiRaider/cartulary/internal/modules/reporting"
+	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 )
 
 type irReport struct {
@@ -153,7 +154,7 @@ func irVerifyReport(c irPublicClient, state irReport, bundle []byte, native bool
 			response := doImportJSON(c.t, c.origin, c.login, http.MethodGet, artifact["content_href"].(string), nil)
 			actual, err := io.ReadAll(io.LimitReader(response.Body, int64(len(content)+1)))
 			response.Body.Close()
-			if err != nil || response.StatusCode != http.StatusOK || !bytes.Equal(content, actual) || response.Header.Get("Cache-Control") != "no-store" || response.Header.Get("X-Content-Type-Options") != "nosniff" {
+			if err != nil || response.StatusCode != http.StatusOK || !bytes.Equal(content, actual) || response.Header.Get("Cache-Control") != httptestx.APICacheControl || response.Header.Get("X-Content-Type-Options") != "nosniff" {
 				c.t.Fatal("historical report download changed", name, err)
 			}
 			delete(expected, artifact["artifact_id"].(string))

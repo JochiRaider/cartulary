@@ -329,7 +329,7 @@ func readPublicBundle(t *testing.T, base string, login authcookietest.AuthCookie
 	ref := terminal["result_summary"].(map[string]any)["resource_refs"].([]any)[0].(map[string]any)
 	response := doImportJSON(t, base, login, http.MethodGet, "/api/v1/incident-bundles/"+ref["id"].(string)+"/content", nil)
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "application/zip" || response.Header.Get("Cache-Control") != "no-store" || response.Header.Get("X-Content-Type-Options") != "nosniff" {
+	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "application/zip" || response.Header.Get("Cache-Control") != httptestx.APICacheControl || response.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("bundle content response status=%d headers=%v", response.StatusCode, response.Header)
 	}
 	content, err := io.ReadAll(response.Body)

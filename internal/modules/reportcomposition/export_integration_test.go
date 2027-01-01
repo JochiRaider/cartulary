@@ -281,7 +281,7 @@ func TestCompositionExportLifecycle_Integration(t *testing.T) {
 	if hex.EncodeToString(sum[:]) != view["pdf_sha256"] || int64(len(pdf)) != int64(view["byte_size"].(float64)) ||
 		download.Header.Get("Content-Type") != "application/pdf" || download.Header.Get("Content-Length") != strconv.Itoa(len(pdf)) ||
 		params["filename"] != "Review_ _phase_2_.pdf" || download.Header.Get("X-Content-Type-Options") != "nosniff" ||
-		download.Header.Get("Cache-Control") != "no-store" || download.Header.Get("Content-Security-Policy") != "sandbox; default-src 'none'" {
+		download.Header.Get("Cache-Control") != httptestx.APICacheControl || download.Header.Get("Content-Security-Policy") != "sandbox; default-src 'none'" {
 		t.Fatalf("download headers = %#v, %d bytes", download.Header, len(pdf))
 	}
 	if summary, err := deckpdf.Inspect(pdf); err != nil || summary.Pages != 7 {

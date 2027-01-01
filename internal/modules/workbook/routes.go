@@ -86,9 +86,7 @@ func RegisterRoutes(routeDependencies RouteDependencies) httpapi.RouteRegistrar 
 			"queryWorkbookView":                     service.handleQuery,
 			"resolveRecordSameFieldConflict":        service.handleConflictResolve,
 			"supersedeRecord":                       service.handleSupersede,
-			// Every resolved startup response, failures included, carries
-			// Cache-Control: no-store (Core 01 REQ-01-151.1).
-		}, httpapi.NoStore("getIncidentWorkbookStartup"))
+		})
 	}
 }
 

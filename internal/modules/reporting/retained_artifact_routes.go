@@ -139,6 +139,5 @@ func (s *Service) serveRetainedReportArtifacts(w http.ResponseWriter, r *http.Re
 		writeAPIError(w, r, internalAPIError(err))
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, map[string]any{"schema_id": "cartulary.retained_report_artifacts.v1", "incident_id": incident.String(), "artifacts": artifacts})
 }

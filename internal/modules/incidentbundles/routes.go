@@ -118,7 +118,6 @@ func (s *service) serveBundle(w http.ResponseWriter, r *http.Request, content bo
 		w.Header().Set("Content-Type", mediaTypeZip)
 		w.Header().Set("Content-Disposition", `attachment; filename="incident-`+record.BundleID.String()+`.zip"`)
 		w.Header().Set("Content-Length", strconv.FormatInt(record.BundleByteSize, 10))
-		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("ETag", `"sha256:`+record.BundleSHA256+`"`)
 		if _, err := io.CopyBuffer(w, reader, make([]byte, 32<<10)); err != nil {

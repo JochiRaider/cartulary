@@ -271,7 +271,7 @@ func requireReleaseContentFile(t *testing.T, response *http.Response, releaseID,
 		"Content-Length":          fmt.Sprint(len(want)),
 		"Content-Disposition":     "attachment; filename=release-" + releaseID + extension,
 		"X-Content-Type-Options":  "nosniff",
-		"Cache-Control":           "no-store",
+		"Cache-Control":           httptestx.APICacheControl,
 		"Content-Security-Policy": "sandbox; default-src 'none'",
 	} {
 		if header := response.Header.Get(name); header != value {

@@ -76,7 +76,9 @@ test("Verify extension availability bootstrap, no-store startup, lazy Network An
   const incidentId = await openNetworkFlowIncident(page, "EXTAVAILABILITY");
   const startupResponse = await startupResponsePromise;
 
-  expect(startupResponse.headers()["cache-control"]).toBe("no-store");
+  expect(startupResponse.headers()["cache-control"]).toBe(
+    "no-store, no-transform",
+  );
   const startup = (await startupResponse.json()) as {
     data: {
       extension_workspace_availability: {

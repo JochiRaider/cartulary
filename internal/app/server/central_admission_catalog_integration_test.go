@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -23,6 +25,7 @@ import (
 	"github.com/JochiRaider/cartulary/internal/testutil/browserbuild"
 	"github.com/JochiRaider/cartulary/internal/testutil/configtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/fixtures"
+	"github.com/JochiRaider/cartulary/internal/testutil/httptestx"
 	"github.com/JochiRaider/cartulary/internal/testutil/pgtest"
 	"github.com/JochiRaider/cartulary/internal/testutil/reportingfixture"
 )
@@ -66,6 +69,7 @@ func TestEveryBoundPublicOperationIsAdmittedCentrally_Integration(t *testing.T) 
 		if got := registry.SupplementaryRoutes(); !reflect.DeepEqual(got, []httpapi.SupplementaryRoute{socket}) {
 			t.Fatalf("routes recorded outside the operation registry = %#v, want only the socket", got)
 		}
+		requireEveryOperationAnswersWithOneCacheControl(t, runtime.HTTPHandler(), registry)
 	})
 
 	t.Run("harness test routes are bound through the guarded helper", func(t *testing.T) {
@@ -166,6 +170,31 @@ func startupCause(err error) error {
 		return err
 	}
 	return cause
+}
+
+// requireEveryOperationAnswersWithOneCacheControl covers Core 01 REQ-01-730 and
+// AC-719 for every operation of the assembled runtime, those that hand out a
+// credential among them: its answer to a request without a credential or a
+// body, and the answer to a method its path does not declare. A route family
+// authenticates before it resolves a method (Core 01 §17.4), so there that
+// answer is 401.
+func requireEveryOperationAnswersWithOneCacheControl(t *testing.T, handler http.Handler, registry *httpapi.RouteRegistry) {
+	t.Helper()
+	parameter := regexp.MustCompile(`\{[^/]+\}`)
+	for _, operation := range registry.Snapshot() {
+		path := parameter.ReplaceAllString(operation.PathTemplate, "00000000-0000-4000-8000-000000000000")
+		for _, method := range []string{operation.Method, http.MethodTrace} {
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest(method, path, nil)
+			handler.ServeHTTP(recorder, request)
+			response := recorder.Result()
+			response.Request = request
+			if method == http.MethodTrace && response.StatusCode != http.StatusMethodNotAllowed && response.StatusCode != http.StatusUnauthorized {
+				t.Errorf("TRACE %s = %d, want 405, or 401 from a route family", path, response.StatusCode)
+			}
+			httptestx.RequireAPICacheControl(t, response)
+		}
+	}
 }
 
 func requireEveryOperationAdmittedCentrally(t *testing.T, registry *httpapi.RouteRegistry) {

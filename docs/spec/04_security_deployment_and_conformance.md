@@ -1815,6 +1815,19 @@ A conformant deployment MAY additionally provide:
 - evidence scanning sidecar,
 - managed storage substitutes preserving the same contracts.
 
+**REQ-04-180 — A proxy in front leaves an API answer as it is**
+A reverse proxy, TLS terminator, managed ingress or load balancer in
+front of the application MUST NOT add, remove or change the content
+coding of an answer that carries `no-transform`, and MUST NOT store an
+answer that carries `no-store` (Core 01 REQ-01-730). Where the product
+does not obey a directive by itself, the deployment MUST configure it to
+the same effect, for example with compression and caching off for
+`/api/`. It MAY code or store any other answer as HTTP allows. The
+purpose: the length of a coded answer can confirm a guess at its text
+(Core 01 REQ-01-727), and a proxy cannot tell which answers are safe.
+Profiles: base
+Verified by: profile gate
+
 ## 9. Conformance criteria
 
 Each criterion below is a pass/fail requirement.
@@ -3473,6 +3486,14 @@ These criteria provide direct runtime-family verification for substantive base-p
   operation without the declaration, have no `Content-Encoding` whatever
   the request accepts. The operations that declare it are exactly those
   their owners' specifications name, and no operation of Core is one.
+  - Claim: `base`
+- **AC-719**: Every answer to a request under `/api/` carries one
+  `Cache-Control` field with the value `no-store, no-transform`: a
+  success, an answer with the gzip form, a streamed download, a failure
+  of authentication, CSRF, a path parameter and the body, an address that
+  matches no operation (`404`), a wrong method (`405`) and a refusal while
+  the process admits no work (`503`). `GET /` and a static file carry
+  neither directive.
   - Claim: `base`
 - **AC-704**: An application listener's handshake selects `h2` for a
   client that offers `h2` and `http/1.1`, and the listener answers that

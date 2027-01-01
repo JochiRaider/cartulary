@@ -4889,6 +4889,22 @@
       ],
       "production_only": true,
       "match_kind": "go_selector"
+    },
+    {
+      "id": "cache-control-has-one-writer",
+      "tokens": [
+        "Cache-Control",
+        "cache-control"
+      ],
+      "scan_paths": [
+        "cmd/**",
+        "internal/**"
+      ],
+      "allowed_paths": [
+        "internal/platform/httpapi/httpapi.go"
+      ],
+      "production_only": true,
+      "match_kind": "source_text"
     }
   ],
   "forbidden_test_build_tokens": [

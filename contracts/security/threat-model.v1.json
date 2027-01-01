@@ -455,11 +455,26 @@
       ],
       "threat": "Caching of responses carrying the TOTP seed or bootstrap token.",
       "controls": [
-        "`no-store` is opt-in per operation (`operation_catalog.go:310-316`); auth does not opt in."
+        "The platform sets `Cache-Control: no-store, no-transform` on every answer under `/api` before any admission stage (`httpapi.go`), and the backend boundary policy admits no other writer. REQ-01-730."
       ],
-      "verification_hooks": [],
-      "status": "partial",
-      "severity": "low"
+      "verification_hooks": [
+        {
+          "row_id": "app.server.integration.every_bound_public_operation_is_admitted_central_80ea383736",
+          "tests": [
+            "TestEveryBoundPublicOperationIsAdmittedCentrally_Integration"
+          ]
+        },
+        {
+          "row_id": "platform.httpruntime.unit.central_admission_authenticates_before_admitting_96ab64b661",
+          "tests": [
+            "TestCentralAdmissionOrderAndPathParameters"
+          ]
+        }
+      ],
+      "status": "mitigated",
+      "requirement_refs": [
+        "REQ-01-730"
+      ]
     },
     {
       "entry_id": "B01-I3",

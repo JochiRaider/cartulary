@@ -336,7 +336,7 @@ func irVerifyCommittedSource(t *testing.T, baseURL string, login authcookietest.
 	if got := httptestx.ReadResponseBody(t, response, http.StatusOK); !bytes.Equal(got, original) {
 		t.Fatal("committed source bytes changed")
 	}
-	if response.Header.Get("Cache-Control") != "no-store" || response.Header.Get("X-Content-Type-Options") != "nosniff" {
+	if response.Header.Get("Cache-Control") != httptestx.APICacheControl || response.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatal("source download protection headers missing")
 	}
 }

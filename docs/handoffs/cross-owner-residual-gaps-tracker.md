@@ -6,7 +6,7 @@ Sessions of 2026-12-27 and 2026-12-28 UTC, main checkout, first read at `main@82
 
 **Five decisions (2026-12-30).** §20 records the owner's answers to the five questions that the second plan left open, the units adopted for them (SP-1 of the Parties tracker, CK-1, RV-4, RV-5 and IB-2), what is built, with migration 64, and what stays open. The work is committed on `main` as one commit, the one that adds this sentence.
 
-**Received (2026-12-30).** §21 holds an item from the Network Flow graph drawing plan for the owner of the server's HTTP answers: whether a large answer is compressed on the wire. The owner decided it on 2027-01-01, and §21.6 to §21.11 record what is adopted, built and measured. The work is committed on `main` as one commit, the one that adds this sentence.
+**Received (2026-12-30).** §21 holds an item from the Network Flow graph drawing plan for the owner of the server's HTTP answers: whether a large answer is compressed on the wire. The owner decided it on 2027-01-01, and §21.6 to §21.11 record what is adopted, built and measured. §21.12 holds the rule for a proxy in front, PX-1, adopted and built on 2027-01-01 and committed on `main` as one commit, the one that adds this sentence. The rest was committed before it, as `84c9fea15`.
 
 **Deferred (2027-01-01).** §22 holds one cleanup item for the next appropriate schema change: the last two `citext` columns.
 
@@ -1523,6 +1523,7 @@ By risk if left, the order is R-1, R-7, R-12, R-8, R-2, R-5, R-4, R-3, R-6, R-10
 | 2026-12-31 | F-83: the shared test database | On the owner's word "Raise the limit", and the answer "3,072 MB (Recommended)" to the question on the figure. The claim of `postgres_shared` in `tools/execution_topology_manifest.json` is 3,072 MB in place of 1,792, so the server gets 2,816 MB for data in place of 1,536; the NLSpec names the figure and changed with it (Appendix J, F-83). Why it filled (read from the footprints of 84 runs that executed all or nearly all shared units of their plan): such a run peaked near 1,260 MB when the claim was set on 2026-11-27, and at up to 1,740 MB by 2026-12-13. How the figure was chosen: the 1,533 MB of data read when the server was full, and about 355 MB of server memory, half as much again, rounded up to 256 MB. Run, on `main@96be2f1c3` with a temporary claim of 4,096 MB, all units fresh: the 159 rows of the server among 892 (`f83-measure-1`, peak 1,781 MB) and the `check` selection of a migration, which had failed on 2026-12-30, 1,038 rows (`f83-measure-2`, peak 1,655 MB); all passed. **The overflow itself did not come back**: it needs nearly all shared units at once, and both runs spread them over five to seven minutes, so both would have passed with the old claim too. The figure therefore rests on the reading of 2026-12-30. Run with 3,072 MB on `main@0e750373c`: the 20 shared units of the store suite, which a limit of two database servers let start within 100 s (`f83-burst-store`, 94 rows, peak 1,161 MB); the 30 affected rows of `check` (`f83-affected-check`); the `ci`-only harness rows that read the topology and do not drive a browser suite (`f83-r1` to `-r4`, `f83-life`, `f83-release`); `source-check` for `generated` and `schema`. All passed. Not run: the browser groups that `ci` counts as affected, whose servers have a claim of their own that did not change, and `make check` or `make ci` as a whole. |
 | 2026-12-31 | `make ci` with the repair of F-84, run by other threads | Read from the records of two runs; this thread ran neither. Both started from `main@dea6cb00f`, which holds the repair of F-84 (`753c37df9`) and the raised claim of F-83 (`760560742`). In both, `web.design.accessibility.metadata_editing` ran fresh and passes. Each run fails as a whole, for one other browser row and the summary of its target. The report builder thread's run (`main-ci1`, 1,608 s, clean tree): 2,990 of 2,991 rows pass; `module.networkflow.browser_stateful.graph_view_room_states` fails, and passed three times when that thread ran it again (`main-ci1-alone-r01` to `-r03`). The single-baseline thread's run (`20270101T020704Z-p1422009`, 1,859 s, with that thread's pending change): 2,988 of 2,989 rows pass; `module.workbook.accessibility.coordination_create_authoring_recovery` reached its time limit beside another session's runs, and passed when that thread ran it again. The causes were not examined here. `main` has moved since, and no `make ci` on a later commit was found. |
 | 2027-01-01 | `make ci` with the content coding of HTTP answers | On the owner's word "Yes run make ci". Run on `main@84c9fea15`, the commit of §21 and §22 (`main-ci-4`, 1,741 s): 545 units and 2,997 rows, all passed; 163 units were reused from the exact cache. All 557 cleanup steps completed, and the scan of the retained files for secrets passes. It holds the browser rows that §21.10 had left unrun, and `6f6d63ad0`, a Network Analysis change that landed just before the commit. While it ran, another thread's documents were pending in the checkout and landed as `a1777eb32`; that commit changes files under `docs/` only, so the run read the code that `main` holds now. Not in it: the visual suite and `make release-check`. |
+| 2027-01-01 | PX-1: what a proxy in front may do to an answer | Adopted on the owner's word "Yes, adopt PX-1" and built. §21.12 has the words, §21.13 the build, the runs and what stays open. Committed the same day on the owner's word "Yes, Run make check, then commit the proxy rule to main", after `px1-check`. |
 
 ### 17.11 Considered and not planned
 
@@ -2433,10 +2434,134 @@ A correction to what this work first assumed: the graph query does not require t
 
 ### 21.11 What stays open
 
-- **A proxy in front (§21.5, point 2).** The owner's message does not speak of it. A deployment's own reverse proxy can compress any answer, the excluded ones too, and would undo the list. No sentence forbids it. Two ways are open: a deployment rule in Core 04 §8.2 that such a proxy does not compress API answers, or `Cache-Control: no-transform` on them, which tells a proxy so itself. Neither is drafted.
+- **A proxy in front (§21.5, point 2).** The owner's message does not speak of it. A deployment's own reverse proxy can compress any answer, the excluded ones too, and would undo the list. No sentence forbids it. Two ways are open: a deployment rule in Core 04 §8.2 that such a proxy does not compress API answers, or `Cache-Control: no-transform` on them, which tells a proxy so itself. **Settled 2027-01-01:** the owner adopted both as one unit, PX-1 (§21.12).
 - **The length still says something.** An observer of the connection learns from a coded length how much a graph repeats. The grounds make a guess impossible to steer; they do not hide the length.
 - **Slightly slower on one host.** At the largest graph the coding costs about 55 ms on a connection with no delay, and it gains from 1 gigabit a second downwards.
 - **Not measured:** a real analyst's graph, many large answers at once, and a real slow network.
+
+### 21.12 Unit PX-1: what a proxy in front may do to an answer (adopted and built 2027-01-01)
+
+Drafted on the owner's word "Yes, draft the proxy rule" and adopted on "Yes, adopt PX-1", in the wide form. The text is in force as Core 01 REQ-01-730, Core 04 REQ-04-180 and AC-719, with its record in Appendix J. §21.13 says what is built and checked. The draft below stays as the owner saw it; where it differs from the Core, the Core holds.
+
+**The gap.** REQ-01-727 lets the server code two answers and no others, because a coded length can confirm a guess at the text of an answer. Core 04 §8.2 allows a reverse proxy in front, and no sentence says what it may do. A proxy with compression switched on codes every JSON answer, the excluded ones too. The risk is low (inferred): a guess needs someone who watches the connection and can also make an analyst's browser ask again and again with text of their own, which the JSON media type rule and the cookie's `SameSite=Lax` prevent for most operations. No proxy is part of the package in `deploy/mvp`, so only a deployment that adds one is concerned.
+
+**What the standard and the products do** (read on 2027-01-01; each source file was searched whole for the directive, and no product was run):
+
+| Source | `Cache-Control: no-transform` on an answer |
+| --- | --- |
+| RFC 9111 §5.2.2.6 | An intermediary "MUST NOT transform the content". RFC 9110 §3.7 counts a reverse proxy as an intermediary |
+| HAProxy, Caddy | Obeyed: both leave such an answer without a coding |
+| Cloudflare (its documentation) | Obeyed. Without the directive it compresses by default |
+| nginx (`gzip`), Apache httpd (`mod_deflate`, `mod_brotli`) | Ignored: none of these files names the directive. Compression is off until it is configured |
+| Traefik (`compress`) | Not named in its documentation or in the two source files read. Off until it is configured |
+
+So neither way of §21.11 is enough alone. The header does not hold nginx and Apache back, and a rule without the header leaves Cloudflare compressing until someone reads the rule. The unit takes both: the server marks the answers, and the deployment rule refers to the mark.
+
+**A second gap with the same remedy.** Entry `B01-I2` of `contracts/security/threat-model.v1.json` is `partial`: the answers with the TOTP seed and the bootstrap token carry no `no-store`, since an operation must ask for that directive. Today two operation families ask for it, and four places write it by hand. One fixed field for every API answer closes this too and removes the asking. That is why the recommended form of PX-1a has both directives.
+
+#### Proposed text
+
+**PX-1a.** Core 01 §1, a new requirement after REQ-01-727:
+
+> **REQ-01-NNN — What every API answer tells a cache and a proxy**
+> Every HTTP answer to a request for `/api` or an address under `/api/`
+> MUST carry the one field `Cache-Control: no-store, no-transform` (RFC
+> 9111 §5.2.2.5 and §5.2.2.6). That holds for a success, an error, a
+> download and an answer with the gzip form (REQ-01-727), and for a
+> request that resolves to no operation. `no-store` keeps an answer, which
+> is one user's view at one time and may hold a secret, out of every
+> cache. `no-transform` tells a proxy to pass the content on as it is, so
+> that no coding reaches the client but the one REQ-01-727 admits.
+>
+> The platform sets the field in one place, before any admission stage. An
+> operation's own code MUST NOT write `Cache-Control`. A requirement that
+> names `Cache-Control: no-store` for such an answer asks for the first
+> directive, and this field meets it. A static file and the
+> browser-bootstrap response (REQ-01-722) are the same for every user and
+> hold no secret; they carry neither directive.
+> Profiles: base
+> Verified by: AC-NNN
+
+**PX-1b.** Core 04 §8.2, a new requirement after the list:
+
+> **REQ-04-NNN — A proxy in front leaves an API answer as it is**
+> A reverse proxy, TLS terminator, managed ingress or load balancer in
+> front of the application MUST NOT add, remove or change the content
+> coding of an answer that carries `no-transform`, and MUST NOT store an
+> answer that carries `no-store` (Core 01 REQ-01-NNN). Where the product
+> does not obey a directive by itself, the deployment MUST configure it to
+> the same effect, for example with compression and caching off for
+> `/api/`. It MAY code or store any other answer as HTTP allows. The
+> purpose: the length of a coded answer can confirm a guess at its text
+> (Core 01 REQ-01-727), and a proxy cannot tell which answers are safe.
+> Profiles: base
+> Verified by: profile gate
+
+**PX-1c.** Core 04 §9.1A, a new criterion:
+
+> - **AC-NNN**: Every answer to a request under `/api/` carries one
+>   `Cache-Control` field with the value `no-store, no-transform`: a
+>   success, an answer with the gzip form, a streamed download, a failure
+>   of authentication, CSRF, a path parameter and the body, an address that
+>   matches no operation (`404`), a wrong method (`405`) and a refusal while
+>   the process admits no work (`503`). `GET /` and a static file carry
+>   neither directive.
+>   - Claim: `base`
+
+**PX-1d (documentation, with the unit).** A short section in `deploy/mvp/README.md` for an operator who adds a proxy: the rule in two sentences, the nginx and Apache settings that meet it, and one check. The check asks for an API address through the proxy with `Accept-Encoding: gzip, br, zstd` and expects no `Content-Encoding` in the answer.
+
+**The narrower form of PX-1a.** Every API answer carries `no-transform`, and `no-store` stands beside it only where a requirement asks for it, as today. It closes the proxy gap alone. It leaves `B01-I2` open and keeps two values of the field and the code that chooses between them.
+
+#### What the build would change
+
+| Area | Change |
+| --- | --- |
+| Platform | One wrapper outside the admission gate sets the field. The `NoStore` option and `withNoStore` go, and so do the writes by hand in the attachment writer, Imports, Incident Bundles and Reporting |
+| Typed contracts | The bundle download's answer lists `no-store` as the only value of the header; it becomes `no-store, no-transform`, with its entry in the open change set for 2.0.0. `B01-I2` becomes `mitigated`, with the new test as its evidence |
+| Tests | About a dozen Go files and one browser test compare the value exactly. Three of them expect other answers to carry none, and turn round |
+| Not changed | The sentences of Core 01, Extensions, Report Composition and Reporting that name `no-store`: the new field meets them. No stored data, no migration |
+
+**What a user notices.** Nothing, by reading: no API answer has a freshness time, and none answers `304`, so a browser has no reason to reuse one today. To be confirmed in the build by the browser rows.
+
+**Considered and left out.** A test of the server that looks for a proxy's coding: the server never sees what the proxy sent. A warning in the web client: it would tell an analyst what only an operator can repair. A clause on WebSocket compression by a proxy: REQ-01-277A states the restriction, and no product that adds it was found or looked for.
+
+**Done when.** The criterion passes over every registered operation and not over a sample, a planted operation that writes the field itself is caught, `B01-I2` cites the test, and a search finds one place that writes the field for `/api/`.
+
+### 21.13 PX-1 as adopted and built (2027-01-01)
+
+**One sentence added.** The recheck found PX-1a too wide. Go's HTTP server answers some requests before any code of the application runs: an invalid percent-escape and a missing `Host` with `400`, too large a header with `431`, an unknown `Expect` with `417`. None carries the field (run). The owner's answer "Add the sentence (Recommended)" leaves those requests out of REQ-01-730. Everything else went in as drafted.
+
+**What is built.**
+
+| Area | Change |
+| --- | --- |
+| Platform | One wrapper, `withAPICacheControl` in `internal/platform/httpapi/httpapi.go`, sets the field before the admission gate. It reads the decoded path, because the router does: `/%61pi/v1/…` reaches an operation (run). The `NoStore` option, `withNoStore` and the four writes by hand are gone |
+| Enforcement | A rule of the backend boundary policy, `cache-control-has-one-writer`, admits the header's name in that one file and in no other production file. On the tree before the change it named exactly the seven files that wrote or named it |
+| Typed contracts | The bundle download's header value, with the new fingerprint of its entry in the 2.0.0 change set. Threat `B01-I2` is `mitigated` and names two tests |
+| Tests | A new check of every stage that can answer, and one over every registered operation of the running server. The owners' exact comparisons use one shared helper |
+| Operators | `deploy/mvp/README.md` has a section on a proxy in front: the rule, the nginx and Apache httpd settings, and how to check |
+
+**A proxy was run after all.** nginx 1.31.11 and the current Apache httpd image, in containers without a network, in front of an answer with the field. With compression on, both coded it, so both ignore `no-transform`. With the README's setting both left it alone and went on coding the files beside it. nginx did not store the answer with its cache on and stored the file beside it. Apache's cache, HAProxy, Caddy and Cloudflare were not run.
+
+**Checks** (run).
+
+| Check | Result |
+| --- | --- |
+| The rows that hold the changed assertions, 36 in ten owners (`px1a-r-*`, and `px1b-r-app-server` for the one below) | Pass |
+| Browser rows that load previews, pictures, diagrams, PDF exports and a bundle, 11 (`px1b-b-*`), and the availability row among the 36 | Pass |
+| Every `make check` row that the boundary policy, the threat model and the OpenAPI document and change set reach, 128 (`px1b-aff`) | Pass |
+| `lint` for Go, types, the frontend and the backend boundary; `source-check` for generated files, schemas and the catalog; `generate`; `lint-markdown` | Pass |
+| `make check` on `352d39fbc` with this change (`px1-check`, 1,118 s): 405 units and 2,141 rows, of which 192 units came from the exact cache | Pass |
+
+One new check failed in its first run, and the check was wrong, not the product. It expected `405` for an undeclared method on every path. The reference pack family authenticates before it resolves a method (Core 01 §17.4), so the answer there is `401`. The header was right on every operation.
+
+**Proof that the tests notice.** Ten faults were planted one at a time, without changing the tree: the raw path in place of the decoded one, `/api` itself forgotten, `/apiary` included, every path included, either directive alone, the wrapper behind the admission gate, no wrapper, and a download that sets or adds a value of its own. The platform's unit tests caught all ten.
+
+**What stays open.**
+
+- Nothing in the product can see what a proxy does. REQ-04-180 rests on the operator and the README's check.
+- HAProxy, Caddy and Cloudflare are judged by their source or documentation alone.
+- `make ci` and `make release-check` were not run on this change. The browser rows beyond the 12 above have not met the new header.
 
 ## 22. Cleanup item for the next schema change: the last two `citext` columns (deferred 2027-01-01)
 

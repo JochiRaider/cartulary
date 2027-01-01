@@ -353,6 +353,5 @@ func (s *service) serveCommittedSource(w http.ResponseWriter, r *http.Request, c
 		})
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	_ = httpapi.WriteSuccess(w, r, http.StatusOK, value)
 }

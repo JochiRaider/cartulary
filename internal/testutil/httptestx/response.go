@@ -128,6 +128,22 @@ func readJSONResponse(resp *http.Response, wantStatus int) (map[string]any, erro
 	return body, nil
 }
 
+// APICacheControl is the one Cache-Control field of every answer under /api
+// (Core 01 REQ-01-730).
+const APICacheControl = "no-store, no-transform"
+
+// RequireAPICacheControl fails unless resp carries that field, once.
+func RequireAPICacheControl(t testing.TB, resp *http.Response) {
+	t.Helper()
+	if got := resp.Header.Values("Cache-Control"); len(got) != 1 || got[0] != APICacheControl {
+		subject := "the answer"
+		if resp.Request != nil {
+			subject = resp.Request.Method + " " + resp.Request.URL.Path
+		}
+		t.Fatalf("%s = %d with Cache-Control %q, want one %q", subject, resp.StatusCode, got, APICacheControl)
+	}
+}
+
 // RequireRequestID checks only the header; it does not consume the response.
 func RequireRequestID(t testing.TB, resp *http.Response) string {
 	t.Helper()

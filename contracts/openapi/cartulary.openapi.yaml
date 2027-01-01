@@ -4191,7 +4191,7 @@
               "Cache-Control": {
                 "schema": {
                   "enum": [
-                    "no-store"
+                    "no-store, no-transform"
                   ],
                   "type": "string"
                 }

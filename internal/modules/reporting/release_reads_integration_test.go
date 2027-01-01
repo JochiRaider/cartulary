@@ -99,7 +99,7 @@ func TestReleaseListAndContentReads_Integration(t *testing.T) {
 			"Content-Length":          fmt.Sprint(wantSize),
 			"Content-Disposition":     "attachment; filename=release-" + releaseID + ".pdf",
 			"X-Content-Type-Options":  "nosniff",
-			"Cache-Control":           "no-store",
+			"Cache-Control":           httptestx.APICacheControl,
 			"Content-Security-Policy": "sandbox; default-src 'none'",
 		}
 		for name, value := range want {

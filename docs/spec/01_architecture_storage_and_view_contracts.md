@@ -115,6 +115,28 @@ declaration.
 Profiles: base
 Verified by: AC-714
 
+**REQ-01-730 — What every API answer tells a cache and a proxy**
+Every HTTP answer to a request for `/api` or an address under `/api/`
+MUST carry the one field `Cache-Control: no-store, no-transform` (RFC
+9111 §5.2.2.5 and §5.2.2.6). That holds for a success, an error, a
+download and an answer with the gzip form (REQ-01-727), and for a
+request that resolves to no operation. It does not hold for a request
+that the HTTP server rejects before admission (REQ-01-707), such as one
+it cannot parse: that answer is a fixed text and holds nothing of a user
+or an incident. `no-store` keeps an answer, which is one user's view at
+one time and may hold a secret, out of every cache. `no-transform` tells
+a proxy to pass the content on as it is, so that no coding reaches the
+client but the one REQ-01-727 admits.
+
+The platform sets the field in one place, before any admission stage. An
+operation's own code MUST NOT write `Cache-Control`. A requirement that
+names `Cache-Control: no-store` for such an answer asks for the first
+directive, and this field meets it. A static file and the
+browser-bootstrap response (REQ-01-722) are the same for every user and
+hold no secret; they carry neither directive.
+Profiles: base
+Verified by: AC-719
+
 Microservice decomposition is out of scope for current conformance.
 
 ## 2. Required modules and boundaries

@@ -7693,6 +7693,38 @@ claim. Until the profile is built, the typed contracts and the product know six
 profiles. The documentation lint counts 1657 requirements, 726 criteria and 11741
 pairs with no finding.
 
+The rule on caches and proxies was adopted on 2027-01-01. The maintainer first
+answered "Yes, draft the proxy rule" to the question whether to draft a rule for
+proxies that compress API answers, and then "Yes, adopt PX-1" to the question
+"Adopt the proxy rule (PX-1) and build it?". The unit, its evidence and the
+narrower form that was declined are in §21.12 of the [cross-owner residual gaps
+tracker](../handoffs/cross-owner-residual-gaps-tracker.md).
+
+REQ-01-727 keeps every operation's answer but two without a content coding,
+because a coded length can confirm a guess at the text. Core 04 §8.2 allows a
+reverse proxy in front, and no sentence said what it may do to an answer. The new
+REQ-01-730 gives every answer under `/api` the one field `Cache-Control:
+no-store, no-transform`, set by the platform in one place. The new REQ-04-180
+binds the deployment: a proxy leaves the coding of such an answer alone and does
+not store it, and a product that does not obey a directive is configured to the
+same effect. Both are needed. By their source or documentation HAProxy, Caddy and
+Cloudflare obey `no-transform`. nginx and Apache httpd do not read it: a run of
+both coded an answer that carries it. AC-719 is new, and REQ-04-180 is verified by
+the profile gate, since the server never sees what a proxy sent.
+
+`no-store` is in the field for a second reason. An operation had to ask for it,
+and the answers that carry a TOTP seed or a bootstrap token did not. The
+requirements that name `no-store` for single routes keep their words: REQ-01-730
+says that the field meets them.
+
+The recheck before applying found one sentence too wide. The HTTP server answers
+some requests before the application's code runs, such as one with an invalid
+percent-escape or with too large a header, and those answers have no such field.
+The maintainer's answer "Add the sentence (Recommended)" adds the sentence of
+REQ-01-730 that leaves them out. Everything else was applied as drafted, with the
+numbers assigned. The documentation lint counts 1659 requirements, 727 criteria
+and 11742 pairs with no finding.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -7941,6 +7973,7 @@ records are in §J.1 or in the document the row names.
 | Report builder authoring libraries AL-17 | 2026-12-31 | Maintainer answer "Adopt both", given to the question "Adopt both parts of AL-17?" | Report Composition 2.15.0: front matter, §1, two sentences of REQ-RC-112, REQ-RC-115, the new REQ-RC-115a, the `positions` row of the diagram body, and Table 16-A (`RC-FIX-126`, and the new `RC-FIX-136` and `RC-FIX-137`). Reporting 2.0.3: front matter, §1 and the last sentence of REQ-RPT-081. Flowcharts and state diagrams, in decks and in generated reports, use the slide kit's own layout on dagre in place of ELK; placing a box by hand moves no other; no line runs behind a box that is not one of its ends, every arrow is visible, and names and labels stay uncovered. No member, route, error code, schema identifier, criterion, trailer or Appendix F row changes. The record is the 2026-12-31 "Adopt both" paragraphs of §J.1. | None |
 | Cross-owner residual gaps, content coding | 2027-01-01 | Maintainer message "I approve the following direction for both items", with the constraints for HTTP compression; the wording of the sentences is the drafter's | Core 01 REQ-01-726 and REQ-01-727, new, and one sentence of REQ-01-722; Core 04 AC-713 and AC-714, new, and one clause of AC-703; Appendix F, the rows that follow. Network Flow 11.7.0: the front matter and status paragraph, NF-REQ-226 and NF-AC-133, new, one Table 1-A class and the version in NF-REQ-181; the version cell of Core 00 §4.2 and the version in Extensions EXT-REQ-170. A static file is answered in gzip form, made when the build is packaged, to a request that prefers it; an operation's `200` answer is coded only when its owner declares it with the three grounds of REQ-01-727, which Network Flow does for its two graph answers. The record is the 2027-01-01 "content coding" paragraphs of §J.1. | None |
 | Outbound Messaging OM-1 and OM-3 | 2027-01-01 | Maintainer answers "Accept all six" (decisions D-1 to D-6) and "Adopt it", given to the question "Adopt the Slack and Discord messaging spec now, leaving the Signal relay for later?" | `docs/outbound-messaging-nlspec.md` 1.0.0, new. Core 00 §4.2, REQ-00-004, REQ-00-065, REQ-00-079, REQ-00-085 (new) and the §5.1 owner row. Core 01 REQ-01-033, REQ-01-251, REQ-01-252A, REQ-01-263, REQ-01-267A, REQ-01-270, REQ-01-452, REQ-01-543, REQ-01-544, REQ-01-590, REQ-01-634, REQ-01-711, REQ-01-728 and REQ-01-729 (new), §3.3.6.1, §3.3.6.2, §3.3.9.1, §13, §17.1 and §17.6. Core 03 REQ-03-321, REQ-03-328 (new) and §23. Core 04 REQ-04-028, REQ-04-051, REQ-04-077, REQ-04-173, REQ-04-178 and REQ-04-179 (new), §9.0.8, §9.1C, §12.3.4A, AC-370, AC-641, and AC-715 to AC-718 (new). Extensions 0.14.16: §1, Tables 6-A and 6-B, EXT-AC-159. OpenTelemetry Instrumentation NLSpec OTEL-REQ-142. `docs/domain.md` §4, §11, §11.1, §16 and §16.1. Design 0.31.0: §1 and §12.7A. Appendix F, the rows that follow. Unit OM-2, the relay, is not adopted. The record is the 2027-01-01 "Outbound Messaging" paragraphs of §J.1. | None |
+| Cross-owner residual gaps PX-1 | 2027-01-01 | Maintainer answer "Yes, adopt PX-1", given to the question "Adopt the proxy rule (PX-1) and build it?", and the answer "Add the sentence (Recommended)" on requests the HTTP server rejects itself | Core 01 REQ-01-730, new, in §1; Core 04 REQ-04-180, new, in §8.2, and AC-719, new, in §9.1A; Appendix F, the rows that follow. Every answer under `/api` carries the one field `Cache-Control: no-store, no-transform`, set by the platform in one place, except a request the HTTP server rejects before admission; a proxy in front neither changes the coding of such an answer nor stores it, and a product that does not obey a directive is configured to the same effect. No adopted sentence changes. The record is the 2027-01-01 "caches and proxies" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

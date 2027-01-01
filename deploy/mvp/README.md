@@ -160,6 +160,46 @@ Expired, untrusted, wrong-name or wrong-purpose identities fail closed. Never
 substitute a verification bypass. Test-only PKI is short-lived and is destroyed
 with its disposable workspace; it is not production provisioning.
 
+## A proxy in front of the application
+
+The package needs no proxy: the application serves its own HTTPS. If you put a
+reverse proxy, an ingress or a content delivery network in front of it, that
+product must pass every answer under `/api/` on as it is. It must not compress
+the answer or change its compression, and it must not store it. The length of a
+compressed answer can confirm a guess at its text. A proxy may compress and store
+every other answer, such as the files under `/assets/`.
+
+The application marks those answers with `Cache-Control: no-store, no-transform`.
+HAProxy, Caddy and Cloudflare obey `no-transform`. nginx and Apache httpd do not
+read it, so switch compression off for these addresses there:
+
+```nginx
+location /api/ {
+    gzip off;  # with a Brotli or Zstandard module, its switch too
+    # your proxy_pass and its settings
+}
+```
+
+```apache
+SetEnvIf Request_URI "^/api(/|$)" no-gzip no-brotli
+```
+
+Both keep such an answer out of their cache by themselves. Do not switch that off
+with `proxy_ignore_headers` in nginx or `CacheStoreNoStore` in Apache httpd.
+
+For another product, look up how it treats `no-transform`, and switch compression
+off for `/api/` if its documentation does not say. Then check through the proxy:
+
+```sh
+curl -sS -o /dev/null -D - -H 'Accept-Encoding: gzip, br, zstd' https://YOUR_ORIGIN/api/v1/auth/providers
+```
+
+The answer must carry `Cache-Control: no-store, no-transform` and no
+`Content-Encoding`. This answer is short, and a proxy may compress only longer
+ones. So also open an incident in the browser and look at the answers under
+`/api/` in its network tools. Only the two graph answers of Network Analysis may
+show `Content-Encoding: gzip`, because the application compresses those itself.
+
 ## Start, stop and first protection
 
 Use the installed entrypoint for lifecycle and maintenance:

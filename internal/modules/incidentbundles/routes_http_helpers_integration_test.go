@@ -204,7 +204,7 @@ func downloadBundle(t testing.TB, harness *appsupport.ServerHarness, login authc
 		"Content-Type":           "application/zip",
 		"Content-Disposition":    `attachment; filename="incident-` + bundleID + `.zip"`,
 		"Content-Length":         strconv.FormatInt(size, 10),
-		"Cache-Control":          "no-store",
+		"Cache-Control":          httptestx.APICacheControl,
 		"X-Content-Type-Options": "nosniff",
 		"ETag":                   `"sha256:` + digest + `"`,
 	}

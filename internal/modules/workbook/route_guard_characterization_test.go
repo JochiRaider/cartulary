@@ -607,23 +607,20 @@ func TestWorkbookRouteAdmissionOrder_Integration(t *testing.T) {
 		requireMethodNotAllowed(t, send(http.MethodPut, recordPath+"/note-associations", admin, map[string]any{}), http.MethodGet, http.MethodPost)
 		httptestx.RequireErrorEnvelope(t, send(http.MethodPost, incidentPath+"/views/"+view+"/unknown", admin, map[string]any{}), http.StatusNotFound, "route_not_found")
 	})
-	t.Run("every resolved workbook startup response is no-store", func(t *testing.T) {
-		// Core 01 REQ-01-151.1: authentication, path-parameter, visibility and
-		// query failures carry no-store like the success; other reads do not.
-		requireCacheControl := func(t testing.TB, response *http.Response, want string) {
+	t.Run("every workbook startup response carries the one Cache-Control", func(t *testing.T) {
+		// Core 01 REQ-01-151.1 and REQ-01-730: authentication, path-parameter,
+		// visibility and query failures carry the field like the success.
+		require := func(response *http.Response) {
 			t.Helper()
 			defer response.Body.Close()
-			if got := response.Header.Get("Cache-Control"); got != want {
-				t.Fatalf("%s %s = %d Cache-Control %q, want %q", response.Request.Method, response.Request.URL.Path, response.StatusCode, got, want)
-			}
+			httptestx.RequireAPICacheControl(t, response)
 		}
-		requireCacheControl(t, httptestx.DoJSON(t, client, http.MethodGet, base+incidentPath+"/workbook-startup", nil), "no-store")
-		requireCacheControl(t, send(http.MethodGet, "/api/v1/incidents/not-an-incident-id/workbook-startup", admin, nil), "no-store")
-		requireCacheControl(t, send(http.MethodGet, missingIncident+"/workbook-startup", admin, nil), "no-store")
-		requireCacheControl(t, send(http.MethodGet, incidentPath+"/workbook-startup", outsiderLogin, nil), "no-store")
-		requireCacheControl(t, send(http.MethodGet, incidentPath+"/workbook-startup?view_schema_id=x", viewerLogin, nil), "no-store")
-		requireCacheControl(t, send(http.MethodGet, incidentPath+"/workbook-startup", viewerLogin, nil), "no-store")
-		requireCacheControl(t, send(http.MethodGet, incidentPath+"/workbook-preferences/me", viewerLogin, nil), "")
+		require(httptestx.DoJSON(t, client, http.MethodGet, base+incidentPath+"/workbook-startup", nil))
+		require(send(http.MethodGet, "/api/v1/incidents/not-an-incident-id/workbook-startup", admin, nil))
+		require(send(http.MethodGet, missingIncident+"/workbook-startup", admin, nil))
+		require(send(http.MethodGet, incidentPath+"/workbook-startup", outsiderLogin, nil))
+		require(send(http.MethodGet, incidentPath+"/workbook-startup?view_schema_id=x", viewerLogin, nil))
+		require(send(http.MethodGet, incidentPath+"/workbook-startup", viewerLogin, nil))
 	})
 	t.Run("visibility precedes the role gate and route handling", func(t *testing.T) {
 		for _, r := range incidentRoutes {

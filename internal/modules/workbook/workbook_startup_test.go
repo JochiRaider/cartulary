@@ -196,9 +196,7 @@ func TestWorkbookPreferencePointers_Unit(t *testing.T) {
 			}
 			// Startup reads both objects and means the same by a missing one.
 			startup := httptestx.DoJSON(t, http.DefaultClient, http.MethodGet, harness.Server.HTTP.URL+"/api/v1/incidents/"+incidentID+"/workbook-startup", nil, httptestx.WithCookies(object.session))
-			if got := startup.Header.Get("Cache-Control"); got != "no-store" {
-				t.Fatalf("%s: startup failure Cache-Control=%q, want no-store", object.suffix, got)
-			}
+			httptestx.RequireAPICacheControl(t, startup)
 			httptestx.RequireErrorEnvelope(t, startup, http.StatusInternalServerError, "internal_error")
 			var rows int
 			if err := harness.DB.QueryRowContext(context.Background(), object.count, object.args...).Scan(&rows); err != nil {
@@ -481,9 +479,7 @@ func getWorkbookStartup(t testing.TB, baseURL string, incidentID string, args ..
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("unexpected startup status: got %d body=%#v", resp.StatusCode, httptestx.ReadJSONBody(t, resp))
 	}
-	if got := resp.Header.Get("Cache-Control"); got != "no-store" {
-		t.Fatalf("workbook startup Cache-Control=%q, want no-store", got)
-	}
+	httptestx.RequireAPICacheControl(t, resp)
 	data := httptestx.RequireSuccessEnvelope(t, resp, http.StatusOK)["data"].(map[string]any)
 	availability, ok := data["extension_workspace_availability"].(map[string]any)
 	if !ok || availability["schema_id"] != workbookstartup.ExtensionWorkspaceAvailabilitySchemaID || availability["incident_id"] != incidentID {

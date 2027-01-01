@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -10,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/JochiRaider/cartulary/internal/platform/processlifecycle"
 )
 
 const (
@@ -336,6 +339,80 @@ func TestRouteResolutionRejectionsAreEnveloped(t *testing.T) {
 	})
 }
 
+// testAPIAnswersCarryOneCacheControl covers Core 01 REQ-01-730 and AC-719 for
+// every stage that can answer a request: the admission gate, route resolution,
+// authentication, CSRF, a path parameter and the handler. An operation is
+// selected by its decoded path, so an encoded letter changes nothing. What is
+// not under /api carries neither directive.
+func testAPIAnswersCarryOneCacheControl(t *testing.T) {
+	thing := "/api/v1/things/" + admissionThingID
+	lifecycle := processlifecycle.New()
+	if err := lifecycle.Publish(); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := newRouteRegistry(admissionOperations(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := Options{Dependencies: testExtensionDependenciesWith(t, DependencySet{
+		PublicRoutes: registry, Authenticator: &fakeAuthenticator{}, Admission: lifecycle,
+	}, nil)}
+	handler := func(w http.ResponseWriter, r *http.Request) {
+		switch r.Header.Get("X-Fixture-Answer") {
+		case "failure":
+			WriteAPIError(w, r, NotFound("thing_not_found"))
+		case "download":
+			WriteAttachment(w, Attachment{MediaType: "application/pdf", Filename: "a.pdf", Size: 4, Body: io.NopCloser(strings.NewReader("%PDF"))})
+		default:
+			_ = WriteSuccess(w, r, http.StatusOK, map[string]any{})
+		}
+	}
+	options.AdditionalRoutes = []RouteRegistrar{func(mux *http.ServeMux, deps DependencySet) error {
+		return BindAdmittedOwnerRoutes(mux, deps, admissionOwner, map[string]http.HandlerFunc{"getThing": handler, "patchThing": handler})
+	}}
+	served, err := NewHandler(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	require := func(name, method, target string, status int, want string, headers ...string) {
+		t.Helper()
+		request := httptest.NewRequest(method, target, nil)
+		for i := 0; i+1 < len(headers); i += 2 {
+			request.Header.Set(headers[i], headers[i+1])
+		}
+		recorder := httptest.NewRecorder()
+		served.ServeHTTP(recorder, request)
+		if got := strings.Join(recorder.Header().Values("Cache-Control"), " | "); recorder.Code != status || got != want {
+			t.Errorf("%s: %s %s = %d with Cache-Control %q, want %d with %q", name, method, target, recorder.Code, got, status, want)
+		}
+	}
+	const private, admitted, csrf = "no-store, no-transform", "X-Fixture-Auth", "X-Fixture-CSRF"
+	require("success", http.MethodGet, thing, http.StatusOK, private, admitted, "ok")
+	require("success by an encoded letter", http.MethodGet, strings.Replace(thing, "/api/", "/%61pi/", 1), http.StatusOK, private, admitted, "ok")
+	require("handler failure", http.MethodGet, thing, http.StatusNotFound, private, admitted, "ok", "X-Fixture-Answer", "failure")
+	require("download", http.MethodGet, thing, http.StatusOK, private, admitted, "ok", "X-Fixture-Answer", "download")
+	require("mutation", http.MethodPatch, thing, http.StatusOK, private, admitted, "ok", csrf, "ok")
+	require("no session", http.MethodGet, thing, http.StatusUnauthorized, private)
+	require("malformed identifier", http.MethodGet, "/api/v1/things/malformed", http.StatusNotFound, private, admitted, "ok")
+	require("undeclared method", http.MethodDelete, thing, http.StatusMethodNotAllowed, private, admitted, "ok")
+	require("HEAD", http.MethodHead, thing, http.StatusMethodNotAllowed, private, admitted, "ok")
+	require("no operation", http.MethodGet, "/api/v1/nothing", http.StatusNotFound, private)
+	require("the root of the surface", http.MethodGet, "/api", http.StatusNotFound, private)
+	require("a path that is not canonical", http.MethodGet, "/api//v1/things", http.StatusNotFound, private)
+	require("the root document", http.MethodGet, "/", http.StatusOK, "no-cache")
+	root := httptest.NewRecorder()
+	served.ServeHTTP(root, httptest.NewRequest(http.MethodGet, "/", nil))
+	file := embeddedAssetPathPattern.FindStringSubmatch(root.Body.String())
+	if len(file) < 2 {
+		t.Fatal("the root document names no static file")
+	}
+	require("a static file", http.MethodGet, file[1], http.StatusOK, "no-cache")
+	require("an address beside the surface", http.MethodGet, "/apiary", http.StatusNotFound, "")
+	lifecycle.CloseAdmission()
+	require("a closed gate", http.MethodGet, thing, http.StatusServiceUnavailable, private, admitted, "ok")
+	require("a closed gate and no operation", http.MethodGet, "/api/v1/nothing", http.StatusServiceUnavailable, private)
+}
+
 func testFamilyRejectionsAreEnveloped(t *testing.T) {
 	const root = "/api/v1/fixture-packs"
 	const profile = "fixture_profile"
@@ -426,62 +503,7 @@ func fixtureFamilyPolicy(r *http.Request) *APIError {
 func TestCentralAdmissionOrderAndPathParameters(t *testing.T) {
 	thing := "/api/v1/things/" + admissionThingID
 	t.Run("an owner family keeps its own admission order", testOwnerFamilyAdmissionOrder)
-	t.Run("a no-store operation carries the header on every resolved response", func(t *testing.T) {
-		// Core 01 REQ-01-144B and REQ-01-151.1: authentication, path-parameter
-		// and handler responses carry no-store; route resolution's 405 belongs
-		// to no operation, and another operation is unaffected.
-		registry, err := newRouteRegistry(admissionOperations(), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		authenticator := &fakeAuthenticator{}
-		handler := func(w http.ResponseWriter, r *http.Request) {
-			if r.Header.Get("X-Fixture-Fail") == "ok" {
-				WriteAPIError(w, r, NotFound("thing_not_found"))
-				return
-			}
-			_ = WriteSuccess(w, r, http.StatusOK, map[string]any{})
-		}
-		options := Options{Dependencies: testExtensionDependenciesWith(t, DependencySet{PublicRoutes: registry, Authenticator: authenticator}, nil)}
-		options.AdditionalRoutes = []RouteRegistrar{func(mux *http.ServeMux, deps DependencySet) error {
-			return BindAdmittedOwnerRoutes(mux, deps, admissionOwner, map[string]http.HandlerFunc{"getThing": handler, "readThingVersion": handler}, NoStore("getThing"))
-		}}
-		served, err := NewHandler(options)
-		if err != nil {
-			t.Fatal(err)
-		}
-		serve := func(method, target string, headers ...string) *httptest.ResponseRecorder {
-			request := httptest.NewRequest(method, target, nil)
-			for _, header := range headers {
-				request.Header.Set(header, "ok")
-			}
-			recorder := httptest.NewRecorder()
-			served.ServeHTTP(recorder, request)
-			return recorder
-		}
-		for _, tc := range []struct {
-			name, method, target string
-			headers              []string
-			status               int
-			cacheControl         string
-		}{
-			{"unauthenticated", http.MethodGet, thing, nil, http.StatusUnauthorized, "no-store"},
-			{"malformed identifier", http.MethodGet, "/api/v1/things/malformed", []string{"X-Fixture-Auth"}, http.StatusNotFound, "no-store"},
-			{"handler failure", http.MethodGet, thing, []string{"X-Fixture-Auth", "X-Fixture-Fail"}, http.StatusNotFound, "no-store"},
-			{"success", http.MethodGet, thing, []string{"X-Fixture-Auth"}, http.StatusOK, "no-store"},
-			{"route resolution 405", http.MethodHead, thing, []string{"X-Fixture-Auth"}, http.StatusMethodNotAllowed, ""},
-			{"another operation", http.MethodGet, thing + "/versions/v1", []string{"X-Fixture-Auth"}, http.StatusOK, ""},
-		} {
-			recorder := serve(tc.method, tc.target, tc.headers...)
-			if recorder.Code != tc.status || recorder.Header().Get("Cache-Control") != tc.cacheControl {
-				t.Fatalf("%s = %d Cache-Control %q, want %d %q", tc.name, recorder.Code, recorder.Header().Get("Cache-Control"), tc.status, tc.cacheControl)
-			}
-		}
-		err = BindAdmittedOwnerRoutes(http.NewServeMux(), DependencySet{PublicRoutes: registry, Authenticator: authenticator}, admissionOwner, map[string]http.HandlerFunc{"patchThing": handler}, NoStore("getThing"))
-		if err == nil || !strings.Contains(err.Error(), "without binding it") {
-			t.Fatalf("an unbound no-store operation was accepted: %v", err)
-		}
-	})
+	t.Run("every answer under /api carries one Cache-Control", testAPIAnswersCarryOneCacheControl)
 	t.Run("authentication precedes path parameters", func(t *testing.T) {
 		fixture := newAdmissionFixture(t, Options{})
 		for _, path := range []string{"/api/v1/things/malformed", "/api/v1/things/a%2Fb", thing} {

@@ -490,7 +490,23 @@ func NewHandler(options ...Options) (http.Handler, error) {
 	}
 	handler = withAdmissionGate(handler, option.Dependencies.Admission)
 
-	return withRequestID(withErrorCodeGuard(withSecurityGuard(handler, option.SecurityGuard), option.ErrorCodeGuard), option.RequestIDSequence), nil
+	handler = withErrorCodeGuard(withSecurityGuard(handler, option.SecurityGuard), option.ErrorCodeGuard)
+	return withRequestID(withAPICacheControl(handler), option.RequestIDSequence), nil
+}
+
+// withAPICacheControl gives every answer to a request for /api or an address
+// under it the one Cache-Control of Core 01 REQ-01-730. no-store keeps the
+// answer out of every cache, and no-transform keeps a proxy from coding it. It
+// runs before the admission gate, so whatever answers the request answers with
+// the field and no other code writes it. It reads the decoded path, because
+// the mux selects an operation by decoded segments.
+func withAPICacheControl(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Cache-Control", "no-store, no-transform")
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // withAdmissionGate answers retryable 503 service_unavailable while the
