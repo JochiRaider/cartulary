@@ -4,11 +4,13 @@ status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
 schema_id: cartulary.reporting_subsystem_nlspec.v1
-document_version: 2.0.2
+document_version: 2.0.3
 ---
 
 # 1. Status, scope, and authority
 
+Version `2.0.3` lays out generated flowcharts with the layout of Report
+Composition REQ-RC-115 in place of ELK (REQ-RPT-081).
 Version `2.0.2` is an editorial patch with the Production DDL Rebaseline v6
 record of Appendix J: it states the refusal of earlier databases by reference to
 Core 01 §2.1A and names no deletion step. Version `2.0.1` adopts FU-2 and FU-3 on 2026-12-18 for retained downloads
@@ -2842,8 +2844,10 @@ Mermaid source that Reporting generates for a generated report MUST be a
 Mermaid diagram type. This requirement, REQ-RPT-084 and REQ-RPT-085 govern only
 source produced by `mermaid_source_serialize_v4`. They do not govern a deck
 diagram: Report Composition NLSpec 2.0.0 §9 owns the Mermaid text, diagram types
-and constructs a deck may use. The release profile MUST explicitly use
-ELK for generated flowcharts in standalone SVG and Slidev output.
+and constructs a deck may use. The release profile MUST name the layout
+of Report Composition REQ-RC-115 for generated flowcharts in standalone SVG and
+Slidev output. A generated flowchart has no hand placement. REQ-RC-115a applies
+to it.
 
 **REQ-RPT-082**
 Mermaid diagram bounds MUST use Table 16-A. Reporting v1 does not define graph chunking. Flowchart nodes or edges beyond hard limits MUST fail.

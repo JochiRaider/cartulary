@@ -3,7 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.14.1
+document_version: 2.15.0
 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
@@ -87,6 +87,10 @@ workbook or from a spreadsheet paste as a table (REQ-RC-109).
 Version 2.14.1 is an editorial patch: the sentence on version 2.3.0 no longer
 names a migration, because Core 01 §2.1A refuses every database that could hold
 an older deck.
+Version 2.15.0 lays out flowcharts and state diagrams with the slide kit's own
+layout in place of ELK (REQ-RC-115). Their boxes stand in other places than
+before unless a box was placed by hand. It says how their arrows are drawn
+(REQ-RC-115a). It changes no member, route or error code.
 
 **REQ-RC-001**
 This NLSpec owns:
@@ -595,7 +599,7 @@ invalid.
 | Member | Type | Nullable | Rule |
 | --- | --- | ---: | --- |
 | `mermaid` | `block_text` | No | The diagram text, at most 64 KiB of UTF-8 (§9). |
-| `positions` | array of `{ "box": diagram_ref, "x": finite_integer, "y": finite_integer }` | No | Centre point, in drawing units, of each box moved by hand. Ordered by `box`; one entry per box; at most 500. Empty means Mermaid arranges everything. |
+| `positions` | array of `{ "box": diagram_ref, "x": finite_integer, "y": finite_integer }` | No | Centre point, in drawing units, of each box moved by hand. Ordered by `box`; one entry per box; at most 500. Empty means that no box was moved by hand. |
 | `reveals` | array of `{ "step": positive_integer, "boxes": [diagram_ref], "arrows": [diagram_ref] }` | No | Boxes and arrows that appear on a later step. Ordered by `step`; one entry per step; each step at most 20. |
 | `dimmed_boxes` | array of `diagram_ref` | No | Boxes drawn faded (REQ-RC-107). Ordered by UTF-8 bytes; each name once; at most 500. |
 | `marks` | array of Table 7-G | No | 0 to 50 marks, in drawing units. |
@@ -895,12 +899,11 @@ fixed seed and a fixed `handDrawnSeed`, use the deck font, and switch off
 drawing filters. HTML tags and Vue expressions in a label are therefore drawn as
 the characters typed; Mermaid's `<br>` remains a line break. The rest of the
 profile is the slide kit's visual design and is pinned with the renderer
-toolchain (Reporting §20). State diagrams MUST use ELK. A Sankey diagram's links
+toolchain (Reporting §20). The profile MUST name the layout of REQ-RC-115 for
+flowcharts and state diagrams. A Sankey diagram's links
 MUST each be drawn in one plain color: the pinned Mermaid's default link color
 is a gradient, and the deck SVG list refuses the `url()` value a gradient needs.
-Flowcharts MUST
-use the explicit layouts of REQ-RC-115. Neither host may retry a failure
-using a different engine.
+Neither host may retry a failure using a different engine.
 
 **REQ-RC-113**
 Two drawings of the same diagram text, positions and block size MUST produce the
@@ -913,16 +916,30 @@ When its smallest text falls below 10 px on the 1280 px slide, the builder MUST 
 ## 9.3 Hand placement, reveals and marks
 
 **REQ-RC-115**
-A flowchart without hand placement MUST use ELK. A flowchart with hand
-placement MUST use `cartulary-placed`, the slide kit's dagre layout.
-Adding the first placement or removing the last can move other boxes.
-The selected layout arranges every box first. Each box named in `positions`
-is then moved so that its centre is at the given point; a group is redrawn
-around its boxes with its own padding; an arrow that touches a moved box is
-drawn straight between its ends, and two such arrows between the same boxes are
-bent apart so both stay visible. Shapes, colors, arrows and labels remain
-Mermaid's. A position whose box is not in the drawing is kept and ignored. For
-other diagram types `positions` is ignored.
+Flowcharts and state diagrams MUST use the slide kit's own layout, which is
+built on dagre. It arranges every box first, the same way whatever `positions`
+holds, so placing a box by hand moves no other box. Each box named in
+`positions` is then moved so that its centre is at the given point; a group is
+redrawn around its boxes with its own padding; an arrow that touches a moved box
+is drawn straight between its ends, or around the boxes that stand between them
+(REQ-RC-115a), and two such arrows between the same boxes are bent apart so both
+stay visible. Shapes, colors, arrows and labels remain Mermaid's. A position
+whose box is not in the drawing is kept and ignored. For a diagram that is not a
+flowchart `positions` is ignored.
+
+**REQ-RC-115a**
+In a flowchart and in a state diagram, with and without hand placement:
+
+- the line of an arrow MUST NOT run behind a box that is not one of its ends.
+  The layout leads the line around the box and moves no box for it;
+- every arrow MUST have a visible line between its ends, except one that the
+  text itself makes invisible. An arrow between a box or a group and a group
+  around it runs between the inner one and the outer one's edge;
+- a box or a group MUST NOT cover the name of another, or an arrow's label.
+
+Where the analyst places boxes over each other, over a name or over a label,
+the placement stands: the second and third rules then do not apply to what it
+covers, and the diagram is still drawn.
 
 **REQ-RC-116**
 For a flowchart, the boxes and arrows named in a `reveals` entry appear on its
@@ -1408,7 +1425,7 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-123` | `Copy slide and dim the rest` with a flowchart box selected in drawing editing. | The copy dims the other blocks, the other boxes and their arrows; the original slide is unchanged. |
 | `RC-FIX-124` | An incident whose stored exports hold 5 GiB of PDF, then the same incident after one export is deleted. | The first refuses a new export with `composition_export_storage_exceeded` and admits no Job; the second admits it. |
 | `RC-FIX-125` | A bar and line chart with categories, one with a numeric axis and a pie chart, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, and two drawings are byte-identical. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
-| `RC-FIX-126` | A flowchart whose boxes name icons of the deck icon list, laid out by ELK and with hand placement; a box that names an icon outside the list; a sequence participant with an `icon`. | The first two draw their glyphs with no request, export, and are byte-identical in two drawings. The others save and are not drawn, and the builder and a failed export name `icon`. |
+| `RC-FIX-126` | A flowchart whose boxes name icons of the deck icon list, laid out automatically and with hand placement; a box that names an icon outside the list; a sequence participant with an `icon`. | The first two draw their glyphs with no request, export, and are byte-identical in two drawings. The others save and are not drawn, and the builder and a failed export name `icon`. |
 | `RC-FIX-127` | A quadrant chart, a Sankey diagram and a fishbone diagram, each at its Table 9-A bound and one past it. | At its bound each saves, draws and exports, two drawings are byte-identical, and the Sankey's drawing holds no gradient. One past it each saves and is not drawn, and the builder and a failed export name its construct. |
 | `RC-FIX-128` | A slide whose text and diagram labels hold symbols, an emoji written with a variation selector, and a character no deck font holds. | It saves with its selectors, draws without them and exports; the PDF page matches the builder's drawing within 1 px. |
 | `RC-FIX-129` | A record whose text holds `*`, backticks, `- ` at a line start and `:badge[x]{.red}`, copied into a text block; and documents whose text content breaks each rule of Tables 7-F1 to 7-F1j and each text bound of Table 13-A. | The copy is stored and drawn as its characters; each such document is refused, naming the member. |
@@ -1418,6 +1435,8 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-133` | A table of 40 rows and 12 columns with a short text in each cell; and, in a text block of each `size`, a table whose `widths` are 1, 30 and 100, whose `header` is true, and whose cells hold nothing, two lines, each `kind` of run, a badge, a swatch and 64 letters without a space. | Each saves, draws and exports, and its PDF page matches the builder's drawing within 1 px. Each column has its part of the table's width, and nothing of a cell is drawn outside it. |
 | `RC-FIX-134` | A text block in which the analyst makes a table of three lines, adds a row and a column, removes a row and a column, sets `header` and the width of a column, copies a range of two rows and two columns into the last cell, and takes the table away. | The table starts with a row for each line and two columns. Adding and removing change no other cell, no other entry in `widths` and not `header`. The copied cells stand in the last cell and in the rows and columns the table gained for them. Taking the table away leaves a paragraph for each cell that had lines, row by row, with its characters and forms. |
 | `RC-FIX-135` | Cells copied outside the builder: three rows of four, one cell with a line end and one that spans two columns; one cell alone; 41 rows; two cells of the workbook and one cell of it, each with a value that starts with `-`; and a table whose markup holds a script, an image address with an error handler and a style that names an address. Each pasted into a paragraph; the first also into a table's last cell, into a code block, and without its markup. | The first makes a table of three rows and four columns, without headings, whose cells hold their characters and no form; in the last cell the table grows for it; in the code block and without its markup it is stored as its characters. The single cell is pasted as characters. The 41 rows are refused with the limit named and change nothing. The workbook's values are pasted without an added apostrophe, the two as a table and the one as characters. The last pastes its cells' characters; no script runs and no request is made. |
+| `RC-FIX-136` | A flowchart drawn without hand placement, then with one box placed by hand, then without it again. | No other box moves in the second drawing. The third is byte-identical to the first. |
+| `RC-FIX-137` | Flowcharts and state diagrams whose arrows pass several rows of boxes and cross groups, up to the bounds of Table 9-A; arrows between a box and a group around it, in both directions; the flowcharts again with boxes placed by hand. | No line runs behind a box that is not one of its ends. Every arrow has a visible line. Without hand placement no name or label is covered. Two drawings are byte-identical. |
 
 **Table 16-B. Acceptance Criteria**
 

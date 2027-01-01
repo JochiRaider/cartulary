@@ -7526,6 +7526,42 @@ REQ-01-575 and REQ-01-648 already say. No requirement or criterion identifier,
 heading or trailer changes, and the documentation lint counts 1649 requirements,
 720 criteria and 11724 pairs with no finding, as before.
 
+The maintainer's 2026-12-31 answer "Adopt both", given to the question "Adopt
+both parts of AL-17?", adopts unit AL-17, parts AL-17a and AL-17b, in section
+7.21 of the [report builder authoring libraries
+tracker](../handoffs/report-builder-authoring-libraries-tracker.md). The unit
+follows the maintainer's rule of the same day that libraries carry licenses
+"compatible with MIT, Apache 2, or otherwise permissive", and the maintainer's
+addition "add as part of the adoption, working on improving the diagram
+rendering". ELK comes as `elkjs`, which is under EPL-2.0, and REQ-RC-112,
+REQ-RC-115 and REQ-RPT-081 required it. This record amends FU-3 of 2026-12-18,
+which chose ELK.
+
+AL-17a changes Report Composition, in version 2.15.0, a minor: the front matter
+and one version passage in §1; two sentences of REQ-RC-112; REQ-RC-115, by which
+flowcharts and state diagrams use the slide kit's own layout on dagre and
+placing a box by hand moves no other box; `RC-FIX-126`; and the new
+`RC-FIX-136`. It changes Reporting, in version 2.0.3, a patch as 2.0.1 was: the
+front matter, one sentence in §1 and the last sentence of REQ-RPT-081, now two.
+
+AL-17b adds to both. REQ-RC-115 leads an arrow that touches a moved box around
+the boxes between its ends. The new REQ-RC-115a says that no line runs behind a
+box that is not one of its ends, that every arrow has a visible line unless its
+text hides it, and that no box or group covers a name or a label; what the
+analyst places over something else stands. `RC-FIX-137` is new, and REQ-RPT-081
+gains one sentence.
+
+Two sentences follow from the unit and were not in its draft. The `positions`
+row of a diagram body said that an empty list means Mermaid arranges everything;
+it now says that no box was moved by hand. REQ-RC-115 said that `positions` is
+ignored for "other diagram types", and it now opens with state diagrams too, so
+it says "a diagram that is not a flowchart". Neither changes what was required.
+
+The unit refuses no diagram that was drawn before and binds the drawing, not the
+analyst. It states no rule on licenses. The comparison behind it ran in scratch,
+on 139 diagrams and 131 hand-placed ones; no generated report and no PDF was
+drawn. Until the change is built, the product draws with ELK and ships `elkjs`.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -7700,7 +7736,7 @@ records are in §J.1 or in the document the row names.
 | Report builder unit SU-27 | 2026-12-18 | "Adopt SU-27" | Report Composition 2.5.0: §1, REQ-RC-123, Table 13-A, Table 16-A (RC-FIX-109) |
 | Report builder follow-on FU-1 | 2026-12-18 | Maintainer authorization under Q-5 | Core 01 REQ-01-042, 046, 310, 488 and 559, Core 03 REQ-03-229 and Core 04 AC-696 through AC-698 define query comparison, continuation and group order. See also the A-03 replay clarification in §J.1. |
 | Report builder follow-on FU-2 | 2026-12-18 | Maintainer authorization under Q-5 | Core 01 REQ-01-721, 478b and 685, Reporting REQ-RPT-046pb, Report Composition REQ-RC-136 and Core 04 AC-699 and AC-700 govern the four stored downloads. |
-| Report builder follow-on FU-3 | 2026-12-18 | Maintainer authorization under Q-5 | Report Composition 2.6.0 §9 through §12, Reporting 2.0.1 §16 and Design 0.10.3 preserve ELK and hand placement, distinguish layout failures and allow authorized image reuse. No new refusal was adopted. |
+| Report builder follow-on FU-3 | 2026-12-18 | Maintainer authorization under Q-5 | Report Composition 2.6.0 §9 through §12, Reporting 2.0.1 §16 and Design 0.10.3 preserve ELK and hand placement, distinguish layout failures and allow authorized image reuse. No new refusal was adopted. | Report builder authoring libraries AL-17, for the engine of REQ-RC-112, REQ-RC-115 and REQ-RPT-081 |
 | Report builder FX-S1 | 2026-12-19 | Owner decision Q-6 and instruction to implement the reviewed fixtures plan | Report Composition 2.6.1 REQ-RC-106, 121, 123, 143 and Table 16-A, Core 04 AC-687. Preserve source confidentiality through PDF re-encoding. |
 | Report builder FX-S2 | 2026-12-19 | Owner decision Q-7 and instruction to implement the reviewed fixtures plan | Design 0.10.4 §13.2 admits retired decks after active decks with Past exports and deletion for editor and higher incident roles. |
 | Inspector reading position RP-1a, RP-2 and RA-1 | 2026-12-20 | Maintainer answers "Adopt RP-1a, RP-2, RA-1" and "Corrected wording (Recommended)" | Design 0.10.5 §12.7 and §8.3, Core 03 REQ-03-292, Core 04 AC-701. The inspector body keeps its reading position through late layout change; an opener that names no row opens the active cell's row. RP-1b and RP-3 remain proposed. | None |
@@ -7770,6 +7806,7 @@ records are in §J.1 or in the document the row names.
 | Other surfaces OS-49 | 2026-12-31 | Maintainer answer "Adopt OS-49", given to the question "Adopt unit OS-49 into Core 01 and Core 04?" | Core 01 REQ-01-594, the `started_at` and `completed_at` rows of the result table reworded and one paragraph added after the table; Core 04 AC-428, one clause added after its clause on encrypted journal records. A recovery result whose outcome a terminal journal record holds states that record's two times, in a first answer, a failure and an exact retry alike; any other result states when its invocation began and when its outcome was decided. No requirement, criterion, identifier, trailer, schema version, error code, registry row or Appendix F row changes, and no code changes with the adoption. The record is the 2026-12-31 "Adopt OS-49" paragraphs of §J.1. | None |
 | Cross-owner residual gaps F-83 | 2026-12-31 | Maintainer instruction "Raise the limit" and answer "3,072 MB (Recommended)" to the question whether to adopt the new figure | Testing Harness NLSpec, which carries no document version: TH-HARNESS-REQ-811, the claim of the `postgres_shared` profile, 3,072 MB in place of 1,792 MB, and the date and F-83 in the amendment mark of that paragraph. No other figure, requirement, criterion, identifier, trailer or schema changes; the execution topology carries the claim in the same change. The record is the 2026-12-31 "3,072 MB" paragraphs of §J.1. | None |
 | Production DDL Rebaseline v6 | 2026-12-31 | Maintainer direction of one fresh baseline with an accepted pre-production reset, and answer "Adopt all ten" to the question "Adopt all ten specification changes?" | Core 01 §2.1A, REQ-01-661, the Timeline tag paragraph of REQ-01-322, the canonical-facts paragraph that AC-529 verifies and one sentence of the bundle format 8 paragraph; Core 02, the lineage paragraph after REQ-02-254; Core 04 AC-533 and AC-542; Testing Harness NLSpec TH-HARNESS-REQ-810, the disposable-migration paragraphs of TH-HARNESS-REQ-811, TH-HARNESS-AC-094 and TH-HARNESS-AC-095, and one row each of the helper-family and runtime-surface tables; Reporting 2.0.2; Report Composition 2.14.1. One baseline migration at version 1 under lineage `cartulary.prod_ddl_rebaseline.v6`; a baseline Down section that refuses; ownership and profile labels independent of migration numbers; one refusal for all data of an earlier lineage. The record is the 2026-12-31 paragraphs of §J.1 that name Production DDL Rebaseline v6. | None |
+| Report builder authoring libraries AL-17 | 2026-12-31 | Maintainer answer "Adopt both", given to the question "Adopt both parts of AL-17?" | Report Composition 2.15.0: front matter, §1, two sentences of REQ-RC-112, REQ-RC-115, the new REQ-RC-115a, the `positions` row of the diagram body, and Table 16-A (`RC-FIX-126`, and the new `RC-FIX-136` and `RC-FIX-137`). Reporting 2.0.3: front matter, §1 and the last sentence of REQ-RPT-081. Flowcharts and state diagrams, in decks and in generated reports, use the slide kit's own layout on dagre in place of ELK; placing a box by hand moves no other; no line runs behind a box that is not one of its ends, every arrow is visible, and names and labels stay uncovered. No member, route, error code, schema identifier, criterion, trailer or Appendix F row changes. The record is the 2026-12-31 "Adopt both" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 
