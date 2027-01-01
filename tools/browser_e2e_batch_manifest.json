@@ -1425,6 +1425,7 @@
         "module.networkflow.browser_stateful.saved_graph_deferred_navigation",
         "module.networkflow.browser_stateful.saved_graph_exact_result_lifecycle",
         "module.networkflow.browser_stateful.saved_graph_read_recovery",
+        "module.networkflow.browser_stateful.table_strip",
         "module.networkflow.browser_stateful.verify_protected_network_analysis_state_is_disca_21a5de1ebf",
         "module.networkflow.browser_stateful.view_popovers",
         "module.workbook.browser.built_in_selector_entry_from_network_analysis_8f5bebcd07",
@@ -3202,6 +3203,7 @@
             "module.networkflow.browser_stateful.saved_graph_deferred_navigation",
             "module.networkflow.browser_stateful.saved_graph_exact_result_lifecycle",
             "module.networkflow.browser_stateful.saved_graph_read_recovery",
+            "module.networkflow.browser_stateful.table_strip",
             "module.networkflow.browser_stateful.verify_protected_network_analysis_state_is_disca_21a5de1ebf",
             "module.networkflow.browser_stateful.view_popovers",
             "module.workbook.browser_stateful.preferences_extension"

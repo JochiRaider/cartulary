@@ -1,8 +1,14 @@
-import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { Tab, tabListKeyTarget } from "../shared/controls/controls";
 
 /** Selects and focuses the tab that a tablist key moves to. */
-export function followTabListKey(
+function followTabListKey(
   event: KeyboardEvent<HTMLButtonElement>,
   index: number,
   enabled: readonly boolean[],
@@ -18,9 +24,46 @@ export function followTabListKey(
 }
 
 /**
- * A tablist of views. One tab is selected and names the
- * panel. It is the tablist's one tab stop, and the arrows select as they
- * move, as the table tabs do.
+ * Scrolls a strip of tabs, and nothing else, by the least that shows a tab
+ * whole. A tab wider than the strip shows its start.
+ */
+function showWhole(strip: HTMLElement, tab: Element): void {
+  const room = strip.getBoundingClientRect();
+  const { left, right } = tab.getBoundingClientRect();
+  const before = left - room.left;
+  const after = right - room.right;
+  if (before < 0) strip.scrollLeft += before;
+  else if (after > 0) strip.scrollLeft += Math.min(Math.ceil(after), before);
+}
+
+/**
+ * Keeps the chosen tab whole inside a strip that has more tabs than room
+ * (Design §13.1). It looks when another tab is chosen, when the strip holds
+ * other tabs, and when the strip or one of its tabs changes size. Between
+ * these, where the analyst scrolled the strip to stands.
+ */
+function useChosenTabInView(chosen: number, order: string) {
+  const strip = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: other tabs are observed anew.
+  useLayoutEffect(() => {
+    const element = strip.current;
+    const tab = element?.children[chosen];
+    if (!element || !tab) return;
+    // An observer also reports every size once when it starts, before the next
+    // paint. That is the look a new choice and other tabs need.
+    const observer = new ResizeObserver(() => showWhole(element, tab));
+    observer.observe(element);
+    for (const each of element.children) observer.observe(each);
+    return () => observer.disconnect();
+  }, [chosen, order]);
+  return strip;
+}
+
+/**
+ * A tablist of the workspace: its tables, its views, the Graph view's
+ * surfaces or a graph's presentations. One tab is selected. It is the
+ * tablist's one tab stop, the arrows select as they move, and a strip that
+ * scrolls keeps it in view.
  */
 export function ViewTabs<View extends string>({
   label,
@@ -33,10 +76,10 @@ export function ViewTabs<View extends string>({
 }: {
   readonly label: string;
   readonly panelId: string;
-  readonly selected: View;
+  readonly selected: View | null;
   readonly style: CSSProperties;
-  /** The element ID of a view's tab, which names the panel. */
-  readonly tabId: (view: View) => string;
+  /** The element ID of a view's tab, where the tab names the panel. */
+  readonly tabId?: (view: View) => string;
   readonly tabs: readonly {
     readonly value: View;
     readonly testId: string;
@@ -50,8 +93,12 @@ export function ViewTabs<View extends string>({
   // selected view is not available.
   const chosen = tabs.findIndex((tab) => tab.value === selected);
   const stop = enabled[chosen] ? chosen : enabled.indexOf(true);
+  const strip = useChosenTabInView(
+    chosen,
+    tabs.map((tab) => tab.value).join(" "),
+  );
   return (
-    <div aria-label={label} role="tablist" style={style}>
+    <div ref={strip} aria-label={label} role="tablist" style={style}>
       {tabs.map((tab, index) => (
         <Tab
           key={tab.value}
@@ -59,7 +106,7 @@ export function ViewTabs<View extends string>({
           aria-selected={tab.value === selected}
           data-testid={tab.testId}
           disabled={!tab.enabled}
-          id={tabId(tab.value)}
+          id={tabId?.(tab.value)}
           role="tab"
           tabIndex={index === stop ? 0 : -1}
           onClick={() => onSelect(tab.value)}

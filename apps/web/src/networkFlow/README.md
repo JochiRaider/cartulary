@@ -108,7 +108,7 @@ shown.
 | [networkFlowErrors.ts](networkFlowErrors.ts) | The one typed failure of a Network Flow request (`NetworkFlowRequestError`), whether the server answered it or the browser found it, and the authorization-loss classification shared by query controllers. |
 | [networkFlowFailureWords.node.test.ts](networkFlowFailureWords.node.test.ts) | Tests that every route code and reason has words of its own that show no code, reason token, limit key or server text, that a refused limit is named with its value and a way under it, and the words of a failed saved graph build. |
 | [networkFlowFailureWords.ts](networkFlowFailureWords.ts) | What the page says of each failure: one table from typed code and reason to a sentence (`brief`) and what to do about it (`way`). A route code without words does not compile. |
-| [NetworkFlowViewTabs.tsx](NetworkFlowViewTabs.tsx) | The tab list shared by the workspace's view switches and the Graph panel's presentations. |
+| [NetworkFlowViewTabs.tsx](NetworkFlowViewTabs.tsx) | The tab list of the workspace: its tables, its views, the Graph view's surfaces and a graph's presentations. One tab stop, arrows that select, and, in a strip that scrolls, the chosen tab kept whole in view by scrolling the strip alone (Design §13.1). |
 | [networkFlowWorkspaceStatus.ts](networkFlowWorkspaceStatus.ts) | Derives Network Analysis workspace status from operation and query state. |
 | [useNetworkFlowCollaborationController.ts](useNetworkFlowCollaborationController.ts) | Owner invalidation/removal effects over the shared collaboration session. A removal gets no message here: the table controller's notice states it. |
 

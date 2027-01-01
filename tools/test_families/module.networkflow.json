@@ -1914,6 +1914,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.networkflow.browser_stateful.table_strip",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.browser_stateful",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.networkflow"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/network-flow-navigation.spec.ts",
+        "project_id": "chromium",
+        "stage": "stateful",
+        "scenario_ids": [
+          "network_flow_browser_stateful_table_strip"
+        ],
+        "titles": [
+          "Network Analysis keeps the active table's tab whole in the strip of tables after an import, a choice, a rename, a deletion and a narrower window, and otherwise leaves the strip where the analyst scrolled it"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.networkflow.browser_stateful.verify_protected_network_analysis_state_is_disca_21a5de1ebf",
       "owner_id": "module.networkflow",
       "family_id": "module.networkflow.browser_stateful",

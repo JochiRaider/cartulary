@@ -18,6 +18,10 @@ import {
 } from "./support/extensions/network_flow_activity/workspace";
 import { responseBarrier } from "./support/runtime/cleanup";
 import {
+  viewportLayoutSettles,
+  viewportSettlesAt,
+} from "./support/runtime/viewportLayout";
+import {
   awaitResponseBarrier,
   installOwnedRoute,
 } from "./support/transport/requestInterception";
@@ -403,6 +407,157 @@ test("Network Analysis measures bounded exploration and reveals selection across
       }),
     ),
   });
+});
+
+test("Network Analysis keeps the active table's tab whole in the strip of tables after an import, a choice, a rename, a deletion and a narrower window, and otherwise leaves the strip where the analyst scrolled it", async ({
+  page,
+}) => {
+  await openClaimedNetworkAnalysis(page, "GNTABLES");
+  const strip = page.getByRole("tablist", {
+    name: "Network Flow tables",
+    exact: true,
+  });
+  // Where the active table's tab lies, and what else on the page is scrolled.
+  const read = () =>
+    strip.evaluate((list) => {
+      const active = list.querySelectorAll(
+        '[role="tab"][aria-selected="true"]',
+      );
+      const room = list.getBoundingClientRect();
+      const tab = active[0]?.getBoundingClientRect();
+      return {
+        active: Array.from(active, (each) => each.textContent?.slice(0, 7)),
+        overflows: list.scrollWidth > list.clientWidth,
+        scrolledElsewhere: Array.from(document.querySelectorAll("*"))
+          .filter((each) => each !== list)
+          .filter((each) => each.scrollLeft !== 0 || each.scrollTop !== 0)
+          .map((each) => `${each.tagName} ${each.className}`),
+        whole:
+          tab !== undefined &&
+          tab.left >= room.left - 0.5 &&
+          tab.right <= room.right + 0.5,
+      };
+    });
+  const inView = (letter: string) => ({
+    active: [`table-${letter}`],
+    overflows: true,
+    scrolledElsewhere: [],
+    whole: true,
+  });
+  const tab = (letter: string) =>
+    strip.getByRole("tab", { name: new RegExp(`^table-${letter}`, "u") });
+  const importTable = (letter: string) =>
+    importNetworkFlowCSV(page, {
+      // As long as a table's name may be.
+      displayName: `table-${letter}-`.padEnd(64, "exported-flows-"),
+      file: {
+        name: `table-${letter}.csv`,
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          `Start Time,End Time,Source IP,Destination IP,Source Port,Destination Port,Protocol,Bytes,Packets\n2026-07-10T00:00:00Z,2026-07-10T00:01:00Z,192.0.2.1,192.0.2.2,443,${letter.charCodeAt(0)},6,1,1\n`,
+        ),
+      },
+    });
+
+  // An import makes its table the active one, and its tab is the last.
+  await importTable("a");
+  for (const [letter, width, height] of [
+    ["b", 768, 640],
+    ["c", 768, 720],
+    ["d", 1024, 640],
+    ["e", 1024, 720],
+    ["f", 1280, 720],
+    ["g", 1440, 900],
+  ] as const) {
+    await viewportSettlesAt(page, { width, height });
+    await importTable(letter);
+    await expect.poll(read).toEqual(inView(letter));
+  }
+
+  // A narrower window cuts the strip at its end, where the active tab is.
+  const graph = page.getByTestId(networkAnalysisTestId("mode-graph"));
+  await graph.click();
+  for (const [width, height] of [
+    [1280, 720],
+    [1024, 720],
+    [1024, 640],
+    [768, 720],
+    [768, 640],
+  ] as const) {
+    await viewportSettlesAt(page, { width: 1440, height: 900 });
+    await viewportSettlesAt(page, { width, height });
+    await expect.poll(read).toEqual(inView("g"));
+    await expect(graph).toBeFocused();
+  }
+
+  // The analyst's own scroll stands while the same table stays active in
+  // every view and the tables are read again.
+  await viewportSettlesAt(page, { width: 1280, height: 720 });
+  const scrollToStart = async () => {
+    await strip.hover();
+    await page.mouse.wheel(-10_000, 0);
+    await expect.poll(() => strip.evaluate((list) => list.scrollLeft)).toBe(0);
+  };
+  await scrollToStart();
+  for (const mode of ["mode-rejected", "mode-graph", "mode-rows"] as const) {
+    const view = page.getByTestId(networkAnalysisTestId(mode));
+    await view.click();
+    await expect(view).toHaveAttribute("aria-selected", "true");
+  }
+  const tablesRead = page.waitForResponse(
+    (response) =>
+      /\/network-flow\/tables(?:\?|$)/u.test(response.url()) &&
+      response.request().method() === "GET",
+  );
+  await page.getByTestId(networkAnalysisTestId("refresh")).click();
+  expect((await tablesRead).status()).toBe(200);
+  await expect(page.getByTestId(networkAnalysisTestId("status"))).toContainText(
+    "7 active tables",
+  );
+  await viewportLayoutSettles(page);
+  expect(await strip.evaluate((list) => list.scrollLeft)).toBe(0);
+  expect(await read()).toMatchObject({ active: ["table-g"], whole: false });
+
+  // A press on the part of a tab that shows, then the tablist's keys.
+  const cut = await tab("c").boundingBox();
+  const room = await strip.boundingBox();
+  if (!cut || !room) throw new Error("The strip or its third tab has no box");
+  expect(cut.x).toBeLessThan(room.x + room.width);
+  expect(cut.x + cut.width).toBeGreaterThan(room.x + room.width);
+  await page.mouse.click(cut.x + 12, cut.y + cut.height / 2);
+  await expect.poll(read).toEqual(inView("c"));
+  await tab("c").focus();
+  for (const [key, letter] of [
+    ["End", "g"],
+    ["ArrowLeft", "f"],
+    ["Home", "a"],
+    ["ArrowRight", "b"],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect.poll(read).toEqual(inView(letter));
+    await expect(tab(letter)).toBeFocused();
+  }
+
+  // A shorter name changes the size of the active tab, and a deletion makes
+  // its neighbor active, both away from what the strip shows.
+  await tab("f").click();
+  await expect.poll(read).toEqual(inView("f"));
+  await scrollToStart();
+  await page.getByTestId(networkAnalysisTestId("rename-trigger")).click();
+  await page
+    .getByTestId(networkAnalysisTestId("rename-input"))
+    .fill("table-f renamed");
+  await page.getByTestId(networkAnalysisTestId("rename-submit")).click();
+  await expect(tab("f")).toContainText("table-f renamed");
+  await expect.poll(read).toEqual(inView("f"));
+  await scrollToStart();
+  await page.getByTestId(networkAnalysisTestId("delete-trigger")).click();
+  await page
+    .getByTestId(networkAnalysisTestId("delete-confirmation"))
+    .fill("table-f renamed");
+  await page.getByTestId(networkAnalysisTestId("delete-confirm")).click();
+  await expect(tab("f")).toHaveCount(0);
+  await expect.poll(read).toEqual(inView("g"));
 });
 
 test("a11y Network Analysis temporal navigation keeps focus and announces selection clearing", async ({

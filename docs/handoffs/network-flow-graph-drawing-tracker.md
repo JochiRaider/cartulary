@@ -124,7 +124,8 @@ Q-22 and adopted GD-9 to GD-12, as Network Flow 11.6.0 and Design 0.30.0
 repairs G-21 and G-27, and found G-28. WS-19 and WS-20 are built and landed
 together (sections 8.25 and 8.26): they repair G-20 and G-25, and found
 G-29. WS-21 is built and landed (section 8.27): it repairs G-24. WS-22 is
-built and landed (section 8.28): it repairs G-23 and G-26.
+built and landed (section 8.28): it repairs G-23 and G-26. WS-23 is built
+and landed (section 8.29): it repairs G-22, and found G-30.
 
 Open:
 
@@ -134,8 +135,9 @@ Open:
 - The readings and choices of the merge of rows that Q-19 decided
   (section 8.18), which the maintainer may overturn.
 - WS-22's three choices (section 8.28), which the maintainer may overturn.
-- G-22, found and not built, with a plan in section 8.22. Its text is
-  adopted, so WS-23 waits only for the maintainer's word to start.
+- WS-23's two readings (section 8.29), which the maintainer may overturn.
+- G-30, found by WS-23 and in no plan: the strip of tables cuts the focus
+  ring of its tabs.
 - WS-21's choices (section 8.27), which the maintainer may overturn.
 - WS-20's two choices (section 8.26), which the maintainer may overturn.
 - G-29, found by WS-20 and in no plan: answers that the platform and other
@@ -934,7 +936,7 @@ GD-9, and landed (section 8.25).**
   goldens changes; and the library's own head fails the first of these.
 
 **G-22. The active table's tab can be out of view (found by WS-12, section
-8.17). Not built. Planned as WS-23, under GD-12.**
+8.17). Built by WS-23, under GD-12 (section 8.29).**
 
 - Remediation: the strip of tables becomes a use of `ViewTabs`, the
   tablist that the views and presentations already share, and that part
@@ -1167,6 +1169,24 @@ section 8.26). Not built, and in no plan.**
 - Not known: how many tests and fixtures of other owners pin such a text,
   and whether the browser shows one.
 - Risk if left: small. A caller has the code either way.
+
+**G-30. The strip of tables cuts the focus ring of its tabs (found by WS-23,
+section 8.29). Not built, and in no plan.**
+
+- Finding: the strip scrolls, so it clips what lies outside its box, and a
+  tab's focus ring lies 2 px outside the tab. Seen in the browser at 1280 by
+  720 with a tab focused by key: with one table nothing of the ring shows,
+  with two the first tab shows one side of it. The strip's style is older
+  than WS-23 and was not changed by it.
+- Design: §12.2 gives a tab the shared focus ring, and §14.1 asks that focus
+  be visible.
+- Area: implementation (the strip's style and the amount `ViewTabs` scrolls)
+  and a browser check. No text changes.
+- Remediation, tried by restyling the page: 4 px of padding with a margin of
+  -4 px. The whole ring then shows, and no row of the header changes its
+  height. `ViewTabs` must then leave those 4 px beside the tab it scrolls to.
+- Risk if left: an analyst who works by keyboard does not see that focus is
+  on a table's tab.
 
 ## 6. Decisions for the maintainer
 
@@ -2724,7 +2744,8 @@ free number:
 
 Drafted on 2026-12-31 for G-22 (section 8.22). **Adopted 2026-12-31** as
 Design 0.30.0, with `D-AC-123`, under the Appendix J record "Network Flow
-graph drawing GD-9, GD-10, GD-11 and GD-12". WS-23 builds it. The `Now`
+graph drawing GD-9, GD-10, GD-11 and GD-12". WS-23 has built it (section
+8.29). The `Now`
 quotes give Design 0.29.0, the text before adoption, and the `Proposed`
 blocks are in Design word for word. Read Design, not this section, for what
 governs.
@@ -2782,7 +2803,7 @@ free number:
 | WS-20 The server's error texts | G-25 | WS-19, Q-22 | DONE: built and landed 2026-12-31 (section 8.26) |
 | WS-21 Words and commands of a refusal | G-24 | GD-10 | DONE 2026-12-31 (section 8.27) |
 | WS-22 One popover part | G-23, G-26 | GD-11, WS-21 | DONE: built and landed 2027-01-01 (section 8.28) |
-| WS-23 The active tab in view | G-22 | GD-12, WS-21 | PLANNED (section 8.22) |
+| WS-23 The active tab in view | G-22 | GD-12, WS-21 | DONE 2027-01-01 (section 8.29) |
 | WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | DONE: built and landed 2026-12-31 (section 8.24) |
 | WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | PLANNED (section 8.22) |
 
@@ -6989,8 +7010,8 @@ workstream. No module boundary moves: the words, the popover and the head
 stay in Network Flow's folders. No generated file is edited by hand, and
 no workstream's name reaches the product.
 
-**To take it up.** WS-17 to WS-22 and WS-24 are done. WS-23 comes next and
-waits on no decision. WS-V3 closes the plan.
+**To take it up.** WS-17 to WS-24 are done. WS-V3 comes next and closes the
+plan.
 
 ### 8.23 WS-17 results
 
@@ -7604,6 +7625,68 @@ worktree replaced `apps/web/dist` while the check read it, as the two runs'
 events show. The affected set was run again alone, and passes with that
 check. Not repeated: the ten repeats, the planted faults and the whole visual
 suite.
+
+### 8.29 WS-23 results
+
+At the maintainer's "Do step 1, then stop: WS-23: keep the active table's tab
+in view". **Status: DONE on 2027-01-01.** Built in the worktree
+`nf-graph-ws1` on `71748601d`, and landed on it, with the code as tested, in
+the commit that adds this section, on the maintainer's "Land WS-23 on main".
+
+**What an analyst sees.** With more tables than the line holds, the active
+table's tab is always whole and marked: after an import, after a choice by
+press or key, after a rename or a deletion, and after the window gets
+narrower. The strip of tables scrolls for it by the least that is needed, and
+nothing else scrolls. Where the analyst scrolls the strip to, it stays while
+the same table is active, also across the three views and `Refresh tables`.
+
+**What is built.**
+
+- The strip is a use of `ViewTabs`, as the other three tab lists of the
+  workspace are. The tabs keep their names, order, keys and test
+  identifiers. An attribute with the table's identifier is gone: nothing
+  read it.
+- `ViewTabs` keeps its chosen tab in view. One `ResizeObserver` watches the
+  strip and its tabs, and starts anew when the choice or the tabs change. It
+  reports once at each start, so one piece of code covers every case, and it
+  runs before the next paint, so nothing is seen to jump.
+
+**Readings of GD-12 that the maintainer may overturn.**
+
+- A table that another analyst adds or deletes also brings the active tab
+  back into view. GD-12 names the strip's and the tabs' sizes, and a tab
+  more or fewer moves the others in the same way.
+- A tab wider than the strip shows its start, which holds the name. GD-12
+  leaves that case open. No supported window is that narrow.
+
+**Tests.** `D-AC-123` is held by a new browser row,
+`module.networkflow.browser_stateful.table_strip`, in
+`network-flow-navigation.spec.ts`. It imports seven tables with names of 64
+characters, six of them each at another supported size, and reads after each
+step which tab is marked, whether it lies whole in the strip, and what else
+on the page is scrolled. It passed ten
+repeats of ten. Two new unit tests hold the
+amount of the scroll and the cases that cause none. The eleven faults planted
+under the unit tests are all caught, and so
+are six planted in the page: nothing is kept in view, the strip's size or
+the tabs' sizes are not watched, every render looks again, and another choice
+or other tabs are not looked at.
+
+**Found on the way: G-30.** The strip cuts the focus ring of its tabs, as it
+did before this workstream. In a workspace with one table nothing of the ring
+shows. It is not repaired here.
+
+**Checks, on the final tree.** `make lint` with `CHECK=types`, `frontend`,
+`frontend-boundary` and `scripts`, `make lint-markdown`, `make source-check`
+with `CHECK=generated`, `catalog` and `schema`, and
+`make frontend-fallow-static` pass. So do the affected set (205 rows, 78 of
+them from earlier passes), the module's other browser rows with the new one
+(37), two rows of extensions, two of imports and one of the workbook, and the
+20 drawing rows, run last and alone. Both visual rows of Network Analysis are
+among them: its ten goldens match as they are.
+
+**Not run.** The full `make check`, the whole visual suite, the performance
+measurements, and most `ci`-only rows of other owners. WS-V3 covers them.
 
 ## 9. Risks
 
@@ -8250,3 +8333,9 @@ suite.
   Analysis over the view, placed by one rule from their own control, and
   Escape closes each alone (G-23, G-26). Check: section 8.28. Next: WS-23,
   on the maintainer's word.
+- **2027-01-01. WS-23 built and landed (section 8.29).** On the maintainer's
+  "Do step 1, then stop" and "Land WS-23 on main". The strip of tables uses
+  the workspace's shared tab list, which keeps the chosen tab whole in view
+  by scrolling the strip alone (G-22). Found on the way: the strip cuts the
+  focus ring of its tabs (G-30). Check: section 8.29. Next: WS-V3, on the
+  maintainer's word.

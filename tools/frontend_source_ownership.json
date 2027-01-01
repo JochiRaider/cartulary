@@ -234,6 +234,7 @@
         "apps/web/src/networkFlow/NetworkFlowTableController.node.test.ts",
         "apps/web/src/networkFlow/NetworkFlowTableController.ts",
         "apps/web/src/networkFlow/NetworkFlowTableLifecycle.tsx",
+        "apps/web/src/networkFlow/NetworkFlowViewTabs.test.tsx",
         "apps/web/src/networkFlow/NetworkFlowViewTabs.tsx",
         "apps/web/src/networkFlow/SavedGraphController.node.test.ts",
         "apps/web/src/networkFlow/SavedGraphController.ts",

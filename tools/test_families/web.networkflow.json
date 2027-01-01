@@ -2133,6 +2133,33 @@
       "aggregate_placement": "fast",
       "service_dependencies": [],
       "postgres_isolation": "none"
+    },
+    {
+      "row_id": "web.networkflow.regression.view_tabs",
+      "owner_id": "web.networkflow",
+      "family_id": "web.networkflow.regression",
+      "collaborator_ids": [],
+      "verification_ids": [
+        "web.networkflow.verification.extension_regression"
+      ],
+      "runner": "vitest",
+      "selector": {
+        "file": "apps/web/src/networkFlow/NetworkFlowViewTabs.test.tsx",
+        "titles": [
+          "Network Flow tab list leaves its strip where it was scrolled to until another tab is chosen, its tabs change or a size changes",
+          "Network Flow tab list scrolls its strip alone, by the least that shows a newly chosen tab whole, and moves no focus"
+        ],
+        "project_id": "browser-unit"
+      },
+      "evidence_class": "unit",
+      "runtime_profile_id": "none",
+      "resource_profile_id": "standard",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "none",
+      "aggregate_placement": "fast",
+      "service_dependencies": [],
+      "postgres_isolation": "none"
     }
   ]
 }

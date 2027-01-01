@@ -21,7 +21,6 @@ import {
   FieldGroup,
   FileInput,
   IconButton,
-  Tab,
 } from "../shared/controls/controls";
 import { Icon } from "../shared/controls/icons";
 import { countNoun } from "../shared/countNoun";
@@ -57,7 +56,7 @@ import {
 } from "./NetworkFlowSemanticGrid";
 import type { NetworkFlowTableController } from "./NetworkFlowTableController";
 import { TableLifecycleControls } from "./NetworkFlowTableLifecycle";
-import { followTabListKey, ViewTabs } from "./NetworkFlowViewTabs";
+import { ViewTabs } from "./NetworkFlowViewTabs";
 import {
   admitNetworkAnalysisSeedOffer,
   type NetworkAnalysisSeed,
@@ -670,55 +669,32 @@ function NetworkAnalysisWorkspaceContent({
         >
           <div style={workspaceLeadStyle}>
             <h2 style={workspaceTitleStyle}>Network Analysis</h2>
-            <div
-              aria-label="Network Flow tables"
-              role="tablist"
+            <ViewTabs
+              label="Network Flow tables"
+              panelId={workAreaId}
+              selected={tableController.activeTableId}
               style={tabsStyle}
-            >
-              {tableController.tables.map((table, index) => {
-                const selected =
-                  table.network_flow_table_id === tableController.activeTableId;
-                return (
-                  <Tab
-                    key={table.network_flow_table_id}
-                    aria-controls={workAreaId}
-                    data-network-flow-table-id={table.network_flow_table_id}
-                    aria-selected={selected}
-                    data-testid={networkAnalysisTableTabTestId(
-                      table.network_flow_table_id,
-                    )}
-                    role="tab"
-                    tabIndex={selected ? 0 : -1}
-                    onKeyDown={(event) =>
-                      followTabListKey(
-                        event,
-                        index,
-                        tableController.tables.map(() => true),
-                        (target) => {
-                          const targetTable = tableController.tables[target];
-                          if (targetTable === undefined) return;
-                          tableController.selectTable(
-                            targetTable.network_flow_table_id,
-                          );
-                          setSeed(null);
-                          setMode("rows");
-                        },
-                      )
-                    }
-                    onClick={() => {
-                      tableController.selectTable(table.network_flow_table_id);
-                      setSeed(null);
-                      setMode("rows");
-                    }}
-                  >
+              tabs={tableController.tables.map((table, index) => ({
+                value: table.network_flow_table_id,
+                testId: networkAnalysisTableTabTestId(
+                  table.network_flow_table_id,
+                ),
+                enabled: true,
+                content: (
+                  <>
                     <span className="network-flow-truncate">
                       {table.display_name}
                     </span>
                     <small style={tabCountStyle}>{index + 1}</small>
-                  </Tab>
-                );
-              })}
-            </div>
+                  </>
+                ),
+              }))}
+              onSelect={(tableId) => {
+                tableController.selectTable(tableId);
+                setSeed(null);
+                setMode("rows");
+              }}
+            />
           </div>
           <div style={viewActionsStyle}>
             <TableLifecycleControls controller={tableOperation} />
@@ -1524,7 +1500,8 @@ const diagnosticsSummaryStyle = {
 } satisfies CSSProperties;
 
 // The tab strip takes its tabs' inline size, so that the commands give way to
-// it. It scrolls only where a whole line cannot hold its tabs.
+// it. It scrolls only where a whole line cannot hold its tabs, and then keeps
+// the active table's tab in view.
 const tabsStyle = {
   display: "flex",
   flex: "0 1 auto",
