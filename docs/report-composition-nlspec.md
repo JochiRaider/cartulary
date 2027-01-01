@@ -3,8 +3,7 @@ title: Cartulary Report Composition NLSpec
 status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
-document_version: 2.15.0
-schema_id: cartulary.report_composition_nlspec.v1
+document_version: 2.16.0 schema_id: cartulary.report_composition_nlspec.v1
 ---
 
 # 1. Status, Scope, And Authority
@@ -91,6 +90,9 @@ Version 2.15.0 lays out flowcharts and state diagrams with the slide kit's own
 layout in place of ELK (REQ-RC-115). Their boxes stand in other places than
 before unless a box was placed by hand. It says how their arrows are drawn
 (REQ-RC-115a). It changes no member, route or error code.
+Version 2.16.0 says how closely an exported page agrees with the builder's
+slide (REQ-RC-132a), now that the renderer draws without a web browser
+(Reporting REQ-RPT-119). It changes no member, route or error code.
 
 **REQ-RC-001**
 This NLSpec owns:
@@ -906,8 +908,9 @@ is a gradient, and the deck SVG list refuses the `url()` value a gradient needs.
 Neither host may retry a failure using a different engine.
 
 **REQ-RC-113**
-Two drawings of the same diagram text, positions and block size MUST produce the
-same SVG bytes.
+Two drawings of the same diagram text, positions and block size in the same
+host MUST produce the same SVG bytes. A drawing in the builder and one in the
+renderer agree under REQ-RC-132a.
 
 **REQ-RC-114**
 A diagram MUST be drawn to fit its block without changing its proportions.
@@ -1132,6 +1135,20 @@ installed renderer, under the Reporting §24.3 sandbox policy and the Reporting
 §20 toolchain pins, with no network access. It MUST make each image under
 REQ-RC-123 and REQ-RC-124 and pass the pixels to the renderer. Speaker notes MUST
 NOT appear in the PDF.
+
+**REQ-RC-132a**
+A page of the PDF MUST agree with the builder's drawing of the same slide on
+the same step:
+
+- both hold the same lines of text, each with the same characters in the same
+  order, and the same blocks, marks and diagram parts;
+- each line of text starts, ends and stands within 1 CSS pixel of its place in
+  the builder's drawing, and so does each edge of a block, an image, a mark, a
+  box and an arrow, measured on the slide of 1280 by 720 CSS pixels.
+
+This holds for every text that Table 13-A admits and for every script, and
+does not depend on the browser or the screen the analyst uses. A character
+that no deck font holds is drawn as the same empty box in both.
 
 **REQ-RC-133**
 The PDF MUST have exactly the expected number of pages for its `pages` mode,
@@ -1437,6 +1454,7 @@ revised before that behavior is removed or moved to a future profile.
 | `RC-FIX-135` | Cells copied outside the builder: three rows of four, one cell with a line end and one that spans two columns; one cell alone; 41 rows; two cells of the workbook and one cell of it, each with a value that starts with `-`; and a table whose markup holds a script, an image address with an error handler and a style that names an address. Each pasted into a paragraph; the first also into a table's last cell, into a code block, and without its markup. | The first makes a table of three rows and four columns, without headings, whose cells hold their characters and no form; in the last cell the table grows for it; in the code block and without its markup it is stored as its characters. The single cell is pasted as characters. The 41 rows are refused with the limit named and change nothing. The workbook's values are pasted without an added apostrophe, the two as a table and the one as characters. The last pastes its cells' characters; no script runs and no request is made. |
 | `RC-FIX-136` | A flowchart drawn without hand placement, then with one box placed by hand, then without it again. | No other box moves in the second drawing. The third is byte-identical to the first. |
 | `RC-FIX-137` | Flowcharts and state diagrams whose arrows pass several rows of boxes and cross groups, up to the bounds of Table 9-A; arrows between a box and a group around it, in both directions; the flowcharts again with boxes placed by hand. | No line runs behind a box that is not one of its ends. Every arrow has a visible line. Without hand placement no name or label is covered. Two drawings are byte-identical. |
+| `RC-FIX-138` | The six shared test decks of RC-FIX-101; a slide whose text holds a web address and a file path that each need several lines, Greek, Cyrillic, Hebrew and accented text, symbols and an emoji; a slide with a table and a code block; and a slide for each diagram type of REQ-RC-110, each in the builder and in its exported PDF. | REQ-RC-132a holds for every page. |
 
 **Table 16-B. Acceptance Criteria**
 

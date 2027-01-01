@@ -1399,29 +1399,21 @@ Profiles: snapshot_reporting
 Verified by: AC-031, AC-057, AC-059..AC-062, AC-091, AC-113..AC-115, AC-164..AC-169
 
 **REQ-04-046b**
-The repository-controlled browser render profile MUST resolve fonts exclusively
-from its pinned local font set and font configuration. Theme defaults MUST NOT
+The repository-controlled render profile MUST resolve fonts exclusively from
+its pinned local font set and font configuration. Theme defaults MUST NOT
 enable a remote font provider. The default families are `sans-serif`, `serif`,
 and `monospace`; their concrete font resolution MUST be bound by Reporting's
 `font_manifest_sha256`. A renderer MUST NOT rely on the host's undeclared fonts
-or substitute a remotely acquired font. The profile uses a 1280 by 720 CSS-pixel
-browser viewport and page canvas with device scale factor 1; increasing the
-number of pages MUST NOT increase the viewport dimensions. Source serialization
-follows Reporting's closed headmatter contract. These environment
-controls MUST be applied before constructing the renderer's derived HTML and
-browser configuration, and the resulting configuration MUST be represented in
-the toolchain snapshot. Templates and release input MUST NOT override them.
-Deck exports of Report Composition NLSpec 2.0.0 §11 MUST resolve fonts under
-the same rule, only from this pinned local font set and font configuration; a
-deck document MUST NOT select or override a font source.
-The process locale is `C.UTF-8`; the browser's corresponding fixed Unicode
-English locale is `en-US`, with UTC timezone and light color scheme. Browser
-arguments come from the installed `cartulary.reporting_browser_profile.v1` file
-with driver defaults disabled. The browser profile directory is exactly
-`/work/browser-profile` inside each private attempt. Arguments MUST NOT contain
-host working paths or driver-generated random profile paths. The ordered array,
-including the pipe transport and profile directory, is recorded without
-normalization or omitted arguments in the toolchain snapshot.
+or substitute a remotely acquired font. The page canvas is 1280 by 720 CSS
+pixels with device scale factor 1, and the number of pages MUST NOT change it.
+Source serialization follows Reporting's closed headmatter contract. These
+environment controls MUST be applied before the renderer draws, and the
+resulting configuration MUST be represented in the toolchain snapshot.
+Templates and release input MUST NOT override them. Deck exports of Report
+Composition NLSpec 2.0.0 §11 MUST resolve fonts under the same rule, only from
+this pinned local font set and font configuration; a deck document MUST NOT
+select or override a font source. The process locale is `C.UTF-8` and its
+language `en-US`, with UTC timezone and light color scheme.
 Profiles: snapshot_reporting
 Verified by: AC-031, AC-057, AC-059..AC-062, AC-091, AC-113..AC-115, AC-164..AC-169, AC-680
 
@@ -1432,9 +1424,9 @@ linked, or filesystem-special files before rendering. It MUST NOT repair an
 installation from host libraries, fonts, package caches, or network sources.
 Build-time resolution uses the frozen dependency lock and integrity checks;
 package resolution is forbidden during rendering. Human documentation and
-package-manager workspace metadata are not runtime capabilities. The browser
-profile uses the Chromium headless-shell binary distributed by the pinned
-Playwright package; full Chromium is not an interchangeable installation.
+package-manager workspace metadata are not runtime capabilities. The installed
+runtime MUST NOT contain a web browser, and rendering MUST NOT start one: the
+renderer's own code and its pinned libraries draw every PDF and SVG.
 The outer namespace launcher MUST use the installed ELF interpreter and library
 closure even before the private root is mounted. The application package MUST
 carry exactly the selected installation and receipt, with runtime bytes owned
@@ -1446,8 +1438,8 @@ additional host capabilities. A host-process test or successful server startup
 does not establish this qualification. Evidence MUST bind the image, installed
 runtime digest, outer security options, fresh-attempt output identities and
 cleanup outcome. Tooling outside the receipt-bound installation remains forbidden
-in the application image; this boundary does not prohibit the installed renderer's
-declared Node, browser or rendering-library dependencies.
+in the application image; this boundary does not prohibit the installed
+renderer's declared Node or rendering-library dependencies.
 
 The Linux/amd64 application container MUST run as its unprivileged image user,
 drop all outer capabilities, enable `no-new-privileges`, and use the shipped
@@ -1465,24 +1457,24 @@ policy rejects every namespace-creating `clone` flag, unknown high clone flags,
 limits through the container's protected `/proc/sys` or remove that protection.
 The private device directory exposes only `null`, `zero`, `random`, `urandom`
 and descriptor links for existing process streams. It MUST NOT expose a host
-device tree, terminal/PTY devices or a `devpts` mount. Chromium's shared-memory
-files use the private attempt directory through the fixed browser profile.
-A deployment whose outer LSM policy prevents this construction remains unsupported until its
+device tree, terminal/PTY devices or a `devpts` mount. A deployment whose outer
+LSM policy prevents this construction remains unsupported until its
 explicit confined policy has passed the same package qualification.
 
-The native supervisor owns the exact launcher, stage command, environment,
-private working directory, and per-attempt loopback endpoint. The launcher is
-private to that boundary and MUST NOT load application credentials or ordinary
-server configuration. Child processes inherit irreversible network restrictions;
-alternate submission mechanisms, including `io_uring`, MUST NOT bypass socket
-mediation. The installed Node profile sets `UV_USE_IO_URING=0`. Because libuv can still
-probe ring availability, the kernel boundary MUST return `ENOSYS` for ring
+The native supervisor owns the exact launcher, stage command, environment and
+private working directory. The renderer has no network endpoint, a loopback one
+included. The launcher is private to that boundary and MUST NOT load
+application credentials or ordinary server configuration. Child processes
+inherit irreversible network restrictions; alternate submission mechanisms,
+including `io_uring`, MUST NOT bypass socket mediation. The installed Node
+profile sets `UV_USE_IO_URING=0`. Because libuv can still probe ring
+availability, the kernel boundary MUST return `ENOSYS` for ring
 creation and reject ring submission and registration. No ring descriptor may
 be inherited by the renderer. Availability probing does not authorize a ring
 or count as an outbound network attempt.
-These controls, installed file identities, browser arguments, and environment
-value digests MUST be bound by the render toolchain evidence. A successful
-installation build alone does not establish sandbox or product conformance.
+These controls, installed file identities and environment value digests MUST be
+bound by the render toolchain evidence. A successful installation build alone
+does not establish sandbox or product conformance.
 Profiles: snapshot_reporting
 Verified by: AC-031, AC-057, AC-059..AC-062, AC-091, AC-113..AC-115, AC-164..AC-169
 

@@ -251,9 +251,10 @@ matching these patterns MUST have at least one owner-catalog row, and the
 harness does not discover individual test registrations.
 The `renderer-node` Vitest project owns
 `packages/report-renderer/src/**/*.test.ts` under the Reporting owner. Its pure
-unit rows require frontend installation; its browser integration rows additionally
-require the pinned Playwright installation. Integration rows run exclusively in
-their test process, reserve browser capacity, and close all test-owned browser
+unit rows require frontend installation; an integration row that compares a
+drawing with a browser's additionally requires the pinned Playwright
+installation. Integration rows run exclusively in their test process, reserve
+`report_renderer` capacity, and close all test-owned browser
 contexts, servers and temporary directories. They do not acquire an application,
 database or object-store fixture solely to render generated presentation input.
 This context establishes renderer behavior only; sandbox, production packaging
@@ -2790,23 +2791,24 @@ references to existing owned preparation producers, not executable commands or
 arguments. Omission means no additional preparation. Their graph units MUST
 complete before the row starts, and failures MUST prevent that row from running.
 The row semantic identity and evidence bindings MUST include the declaration.
-A Go row invoking the checkout's Reporting stage MUST declare both frontend producers,
-reserve `renderer_browser` capacity, and use exclusive process isolation. This
-cross-language context establishes protocol and artifact admission only; it does
-not establish native sandbox or production-package conformance. Unknown producers,
-other runner kinds, arguments, duplicate entries, and retired v8 catalogs fail
-configuration preflight. Resource profiles alone MUST NOT infer prerequisites.
+A Go row invoking the checkout's Reporting stage MUST declare the frontend
+dependency producer, reserve `report_renderer` capacity, and use exclusive
+process isolation. This cross-language context establishes protocol and
+artifact admission only; it does not establish native sandbox or
+production-package conformance. Unknown producers, other runner kinds,
+arguments, duplicate entries, and retired v8 catalogs fail configuration
+preflight. Resource profiles alone MUST NOT infer prerequisites.
 
 A Go row exercising the packaged native boundary MUST instead declare
-the report-renderer-build operation, use exclusive process isolation, and reserve
-`renderer_browser` capacity. The build producer depends on the frontend and
-browser preparation producers and supplies the content-bound installation. The
+the report-renderer-build operation, use exclusive process isolation, and
+reserve `report_renderer` capacity. The build producer depends on the frontend
+preparation producer and supplies the content-bound installation. The
 test MUST verify its receipt and complete inventory before invoking the private
 launcher; it MUST NOT build a launcher or infer missing runtime capabilities.
 
-A Vitest `renderer-node` integration row that inspects the installed adapter's
-browser content MAY declare the same producer with exclusive process isolation
-and `renderer_browser` capacity. That row establishes packaged adapter content
+A Vitest `renderer-node` integration row that inspects what the installed
+adapter draws MAY declare the same producer with exclusive process isolation
+and `report_renderer` capacity. That row establishes packaged adapter content
 and dependency behavior only, not native confinement. Other Vitest contexts MUST
 NOT request this producer. The native Go row remains responsible for complete
 inventory admission and launcher isolation.
@@ -3296,9 +3298,9 @@ own script and store, the launcher's store root, the renderer package's
 runtime sources without `node_modules`, tests or documentation, the lockfile,
 the Node, pnpm, bubblewrap and renderer package pins, the pinned system
 packages (TH-HARNESS-REQ-886), the vendored font manifest and the report
-deck's vendored faces, and the Node executable and Chromium headless shell
-directory it copies (amended 2026-12-01, G158: the namespace tool, the fonts
-and the libraries come from the pinned packages, not from the build host;
+deck's vendored faces, and the Node executable it copies (amended 2027-01-01,
+AL-18: no browser is copied; amended 2026-12-01, G158: the namespace tool, the
+fonts and the libraries come from the pinned packages, not from the build host;
 amended 2026-12-27, AL-1: the report deck's vendored faces come from the
 repository's vendored files and are in the key). A key record also holds the
 seal of the root it
@@ -3870,8 +3872,8 @@ and `operator`. The Reporting runtime additionally contains the private
 supervisor with its inherited observation channel and exact installed stage
 command; it has no product, administrative, or configuration interface.
 `build COMPONENT=report-renderer` produces a content-bound installation of that launcher,
-the pinned renderer packages, Node, Chromium, local fonts, and their declared
-native libraries. Build preparation MUST use the frozen lockfile, fail when an
+the pinned renderer packages, Node, local fonts, and their declared native
+libraries. Build preparation MUST use the frozen lockfile, fail when an
 installed prerequisite is missing, exclude human documentation before traversal,
 and produce regular independent files without symlinks or hardlinks. Runtime
 inventory and manifests MUST contain operational identities only.
@@ -14469,10 +14471,10 @@ packed longest-first into as many balanced units as their estimated work needs
 at the Vitest invocation policy's `unit_target_ms`. Each unit runs one worker
 and claims its rows' profile plus the policy's coordinator claims. The policy
 also declares `preparation_operations` every Vitest unit waits for. Rows
-declare any further preparation, such as the browser install that
-`renderer-node` integration rows need. No compiler derives these needs from
-runner or project names. Rows carry exact full titles, which pass to the
-runner unchanged.
+declare any further preparation, such as the browser install that a
+`renderer-node` row comparing with a browser needs. No compiler derives these
+needs from runner or project names. Rows carry exact full titles, which pass to
+the runner unchanged.
 
 An aggregate selects every row placed at or below its tier and its own policy
 roots; aggregates do not inherit one another's roots. The planner first

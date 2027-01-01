@@ -4,11 +4,14 @@ status: adopted/current
 document_class: nlspec
 profile: snapshot_reporting
 schema_id: cartulary.reporting_subsystem_nlspec.v1
-document_version: 2.0.3
+document_version: 2.1.0
 ---
 
 # 1. Status, scope, and authority
 
+Version `2.1.0` draws PDFs and SVGs without a web browser (REQ-RPT-092a,
+REQ-RPT-119) and takes the members that named Slidev and a browser out of the
+toolchain snapshot (Table 20-A).
 Version `2.0.3` lays out generated flowcharts with the layout of Report
 Composition REQ-RC-115 in place of ELK (REQ-RPT-081).
 Version `2.0.2` is an editorial patch with the Production DDL Rebaseline v6
@@ -41,7 +44,7 @@ This NLSpec governs only reporting-subsystem behavior inside the Snapshot and Re
 - party-scoped disclosure partitioning after snapshot materialization;
 - redaction, token substitution, token manifests, and reveal-map production;
 - Mermaid source generation, validation, and local rendering;
-- Slidev source generation, validation, rendering, and export;
+- Slidev source generation and validation, and the drawing of a report's PDF from its deck model;
 - reveal-only presentation click steps;
 - the installed renderer and render sandbox, including their use by Report Composition deck export under REQ-RPT-021a;
 - render validation;
@@ -383,7 +386,7 @@ validation where implemented.
 | `slidev_markdown_serialize_v2` | serializer | §18 |
 | `field_value_to_text_v1` | serialization algorithm | §18 |
 | `click_step.v1` | schema | §19 |
-| `cartulary.reporting_toolchain_snapshot.v2` | schema | §20 |
+| `cartulary.reporting_toolchain_snapshot.v3` | schema | §20 |
 | `cartulary.reporting_template_pack_manifest.v3` | schema | §21 |
 | `template_output_option_support.v1` | schema | §21 |
 | `template_asset_item.v1` | schema | §21 |
@@ -416,7 +419,7 @@ validation where implemented.
 | `render_slidev_bundle_v1` | render algorithm | §24 |
 | `render_mermaid_bundle_v1` | render algorithm | §24 |
 | `render_sandbox_policy_v1` | security policy | §24 |
-| `render_sandbox_observation.v1` | schema | §24 |
+| `render_sandbox_observation.v2` | schema | §24 |
 | `render_attempt_lifecycle_v1` | lifecycle | §24 |
 | `validate_release_render_v1` | validation algorithm | §23 |
 | `cartulary.reporting_render_admission.v2` | schema | §5 |
@@ -3006,7 +3009,7 @@ matching hashes among substituted bundle files alone do not establish fidelity.
 | `slides[]` | array | Yes | No | `[]` | Ordered by `slide_ordinal`. |
 | `slide_count` | `finite_integer` | Yes | No | None | Equals `slides[].length`. |
 | `click_step_count` | `finite_integer` | Yes | No | `0` | Total count across slides. |
-| `expected_export_page_count` | `finite_integer` | Yes | No | None | Sum over slides of `1 + click_steps.length`. |
+| `expected_export_page_count` | `finite_integer` | Yes | No | None | Sum over slides of `1 + click_steps.length`: the number of page states (REQ-RPT-096) and the least number of pages in the PDF. |
 | `source_refs[]` | array | Yes | No | `[]` | Ordered by exact identifier. |
 | `support_refs[]` | array | Yes | No | `[]` | Ordered by exact identifier. |
 
@@ -3105,7 +3108,7 @@ Reporting v1 MUST generate only the Slidev subset defined by this section. Arbit
 | Click components | `v-click` and `v-clicks` wrap the target block Markdown as an HTML block: opening line `<v-click at="{at}">` or `<v-clicks at="{at}">`, blank line, block content, blank line, and closing line `</v-click>` or `</v-clicks>`. |
 
 **REQ-RPT-091a**
-`slidev_markdown_escape_v3` MUST escape generated text runs so that `slides.md` is byte-deterministic and no generated content can alter Markdown or Slidev structure. It applies only to generated text placed in a Markdown text position (paragraph text, heading text, list-item text, table-cell text); it MUST NOT alter serializer-emitted structure such as headmatter, slide separators, fence markers, or the speaker-note comment wrapper. The escape set is closed in Table 18-B and is defined against the pinned Slidev markdown-it dialect (CommonMark plus GFM) recorded in the toolchain snapshot. After escaping, a generated run MUST parse to exactly one text run yielding the intended code points.
+`slidev_markdown_escape_v3` MUST escape generated text runs so that `slides.md` is byte-deterministic and no generated content can alter Markdown or Slidev structure. It applies only to generated text placed in a Markdown text position (paragraph text, heading text, list-item text, table-cell text); it MUST NOT alter serializer-emitted structure such as headmatter, slide separators, fence markers, or the speaker-note comment wrapper. The escape set is closed in Table 18-B and is defined against CommonMark with the tables, strikethrough and autolinks of GitHub Flavored Markdown. After escaping, a generated run MUST parse to exactly one text run yielding the intended code points.
 
 **Table 18-B. `slidev_markdown_escape_v3` escape set**
 
@@ -3120,46 +3123,36 @@ AMPERSAND is escaped so source text resembling an HTML character reference
 retains its original code points. Version 3 adds documentary-whitespace escaping and retires earlier source-escaping evidence;
 there is no dual serializer or fallback reader.
 
-After Markdown tokenization and before Vue compilation, every text token MUST
-be emitted as inert HTML text. Escape ampersand and HTML delimiters, and encode
-both braces as numeric character references at this final text-rendering boundary.
-A Markdown backslash or source-level character reference alone does not satisfy
-this boundary because Markdown can decode it before Vue compilation. Text such
-as `{{ expression }}` MUST render literally and MUST NOT evaluate. Automatic
-linkification and typographic substitution are disabled; plain URLs remain text.
-Serializer-owned components such as `v-click` retain their declared behavior.
-Both standalone SVG and Slidev-embedded Mermaid MUST use the same installed
-render profile: strict security, automatic startup disabled, HTML labels
-disabled, deterministic IDs with seed `cartulary`, sans-serif fonts, default
-theme and classic look. Flowcharts use linear curves and disable maximum-width
-scaling; sequence actor, message and note fonts are sans-serif with maximum-width
-scaling disabled. Each isolated render uses `cartulary-diagram` as its renderer
-root identity; embedded diagrams are isolated in separate shadow roots. Slidev
-or theme defaults MUST NOT override this profile. Setup code is renderer-owned
-and MUST NOT interpolate case content or accept author-supplied configuration.
-Together with the declared-asset resolution and failure rules below, this changes
-the renderer contract to version 15; earlier rendered-byte evidence does not
-qualify the new profile.
+The renderer MUST draw every text of the deck model as its characters. It MUST
+NOT read one as Markdown, HTML, a component, an expression or a link: text such
+as `{{ expression }}` is drawn literally, and plain URLs remain text. The PDF
+MUST hold no script, no embedded file and no link or action that opens an
+address. A standalone SVG and a diagram in the PDF MUST use the same installed
+render profile: strict security, automatic startup disabled, HTML
+labels disabled, deterministic IDs with seed `cartulary`, sans-serif fonts,
+default theme and classic look. Flowcharts use linear curves and disable
+maximum-width scaling; sequence actor, message and note fonts are sans-serif
+with maximum-width scaling disabled. Each diagram is drawn on its own, with
+`cartulary-diagram` as its renderer root identity. Theme defaults MUST NOT
+override this profile. Setup code is renderer-owned and MUST NOT interpolate
+case content or accept author-supplied configuration. Drawing without a browser
+is a new version of the renderer contract; rendered-byte evidence of an earlier
+version does not qualify it.
 
 Canonical local asset references remain relative bundle paths in `slides.md`.
-The renderer MUST resolve only declared paths through the same attempt's
-allocated endpoint, without treating them as package imports, filesystem-relative
-module imports or inline `data:` URLs. Missing or failed local resources and
-failed slide imports MUST reject the export before PDF capture. A renderer error
-layout is never a successful slide. Only closed diagnostic classes may leave the
-native stage; resource URLs, vendor messages and input content remain excluded.
+The renderer MUST read only declared paths, from the attempt's private working
+directory. A missing or unreadable local resource MUST reject the export before
+any page is kept. Only closed diagnostic classes may leave the native stage;
+resource paths, vendor messages and input content remain excluded.
 
-PDF capture MUST reconcile the Mermaid-fence inventory of each parsed source
-slide with every corresponding print page, including expanded click states.
-Absent, extra or not-yet-mounted components cannot establish readiness. Every
-expected component MUST contain its completed SVG with a non-empty view box and
-graphical content before capture, including after font and paint preparation. Slide/component loading completion alone is insufficient: Mermaid fills
-its shadow root asynchronously. Font readiness, local-image decoding and the
-two-frame paint barrier follow diagram completion. A missing or failed diagram
-MUST fail within the stage deadline; it MUST NOT produce a partially painted PDF
-or trigger a render-action retry.
-Tests MUST exercise these properties through the pinned renderer, including
-entity-like text, expression-like braces, escaped HTML, URLs and click expansion.
+The renderer MUST account for every block, diagram and image of the deck model
+on the pages of its slide, in each page state that shows it. Every diagram MUST
+have been drawn with a non-empty view box and graphical content, and every
+image decoded, before the PDF is kept. A missing or failed one MUST fail within
+the stage deadline; it MUST NOT produce a PDF that lacks it or trigger a
+render-action retry. Tests MUST exercise these properties through the pinned
+renderer, including entity-like text, expression-like braces, escaped HTML,
+URLs and click expansion.
 
 
 **Table 18-C. Headmatter keys**
@@ -3178,7 +3171,7 @@ entity-like text, expression-like braces, escaped HTML, URLs and click expansion
 | `twoslash` | Yes | `false`. |
 | `layout` | Yes | First model slide's resolved layout token. Later slides declare their own layout in their slide frontmatter. |
 
-The first-slide rule follows the pinned Slidev parser's document model. A separate
+The first-slide rule follows Slidev's document model. A separate
 frontmatter block before first-slide content would create an extra slide and is
 invalid. Version 2 source evidence supersedes v1; the serializer emits exactly
 the declared slide list. Template manifest v3 retains explicit `author` and `theme`
@@ -3239,6 +3232,17 @@ A speaker-note line set containing the byte sequence `-->` before or after escap
 **REQ-RPT-092**
 Generated `slides.md` MUST be byte-identical for the same deck model, template manifest, and render environment profile. Admitted materialized output-option values MUST NOT alter `slides.md` bytes; supported PDF and internal source-only choices alter only render execution and bundle membership. Unsupported PPTX/PNG requests fail under §7.5 rather than selecting another source form. Valid Markdown variants that differ in bytes are non-conformant.
 
+**REQ-RPT-092a**
+The renderer MUST draw the PDF of a `slidev` release from the deck model of
+§17, and MUST NOT read `slides.md` for it. A page shows its slide's title and
+blocks in `block_ordinal` order, each in the form that Table 18-D gives its
+`block_kind`: a paragraph, a bulleted list with its nested lists, a table with a
+header row, a label with its value, a drawn diagram, an image or the overflow
+sentence. Speaker notes MUST NOT appear in the PDF. The slide's layout says how
+its title stands: a cover, a section page or a page of content. Sizes, spacing
+and colors are the slide kit's visual design, except where a template's local
+theme sets a property of REQ-RPT-103e.
+
 # 19. Reveal-only click-step profile
 
 **REQ-RPT-093**
@@ -3289,10 +3293,28 @@ Click-step components MUST follow Table 19-B.
 **REQ-RPT-096**
 A slide with `N` click steps MUST export `N+1` page states: base state plus one state after each ordinal. A rendered PDF whose page-state count differs from this rule MUST fail with `failure_code='slidev_export_failed'` and `reason_code='click_export_page_count_mismatch'`.
 
+**REQ-RPT-096a**
+Everything a slide holds MUST be visible in the PDF, in each page state that
+shows it. Nothing is cut at a page's edge, drawn over other content or left out.
+
+- Content that does not fit on a page goes on, in its order, on as many further
+  pages of the same slide as it needs. Each repeats the slide's title, and a page
+  that goes on with a table repeats its header row.
+- A page ends between two lines of text. A table row that fits on a page of its
+  own is not divided.
+- A diagram or an image is drawn whole and in proportion, never larger than its
+  own size, and smaller where a page does not hold it. Where the room left on a
+  page would make it smaller than a page of its own, it starts a further page.
+- A word, address or path that is wider than its column goes on in the next line.
+
+A page state has every page its slide has, so the PDF holds the pages of one state
+together, in slide order and then in step order. REQ-RPT-096 counts states and not
+pages. The bounds of Table 25-A hold for the whole PDF.
+
 # 20. Toolchain snapshot and render environment
 
 **REQ-RPT-097**
-`cartulary.reporting_toolchain_snapshot.v2` MUST bind every toolchain and environment value that affects generated or rendered bytes. Floating versions, `latest`, network package resolution during render, and undeclared renderer binaries are invalid.
+`cartulary.reporting_toolchain_snapshot.v3` MUST bind every toolchain and environment value that affects generated or rendered bytes. Version 3 removes the members of version 2 that named Slidev and a browser. A bundle that holds version 2 is not a supported input, and nothing converts one. Floating versions, `latest`, network package resolution during render, and undeclared renderer binaries are invalid.
 
 **REQ-RPT-098**
 The toolchain snapshot MUST use Table 20-A.
@@ -3301,17 +3323,13 @@ The toolchain snapshot MUST use Table 20-A.
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_toolchain_snapshot.v2`. |
+| `schema_id` | string | Yes | No | None | Exact `cartulary.reporting_toolchain_snapshot.v3`. |
 | `created_at` | `timestamp` | Yes | No | None | Equals normalized `render_admitted_at`. |
 | `node_version` | string | Yes | No | None | Exact version string. |
 | `package_manager` | string | Yes | No | None | Exact name and version. |
 | `lockfile_sha256` | `sha256_hex` | Yes | No | None | Digest of package lockfile bytes. |
 | `package_store_digest` | `sha256_hex` | Yes | No | None | `content_manifest_digest_v1` (REQ-RPT-050a) over every file in the pinned package store. |
-| `slidev_version` | string | Yes | Yes | None | Required when `output_kind='slidev'`; otherwise null. |
 | `mermaid_version` | string | Yes | Yes | None | Required when Mermaid generation or rendering occurs; otherwise null. |
-| `chromium_version` | string | Yes | Yes | None | Required when browser rendering occurs; otherwise null. |
-| `chromium_executable_path` | `bundle_path` | Yes | Yes | None | Required render-sandbox path when browser rendering occurs; otherwise null. |
-| `chromium_executable_sha256` | `sha256_hex` | Yes | Yes | None | Required when browser rendering occurs; otherwise null. |
 | `os_image_id` | string | Yes | No | None | Exact repo-control or container image ID. |
 | `os_image_sha256` | `sha256_hex` | Yes | Yes | None | Required when image is content-addressed; otherwise null. |
 | `timezone` | string | Yes | No | `UTC` | Exact `UTC`. |
@@ -3321,7 +3339,6 @@ The toolchain snapshot MUST use Table 20-A.
 | `viewport_css_px` | string | Yes | No | `1280x720` | Exact `1280x720` in v1. Other viewport sizes are future-only. |
 | `device_scale_factor` | `finite_integer` | Yes | No | `1` | Exact integer `1` in v1. |
 | `color_scheme` | string | Yes | No | `light` | `light` or `dark`. |
-| `browser_launch_args[]` | array | Yes | No | `[]` | Exact ordered array emitted by the Core 04 render sandbox profile; templates and release requests MUST NOT set or extend it. |
 | `env_allowlist[]` | array | Yes | No | `[]` | Exact names and value digests emitted by the Core 04 render sandbox profile; templates and release requests MUST NOT set or extend it. |
 | `render_command[]` | array | Yes | No | None | Exact argv array; shell string invalid. |
 | `network_policy_id` | `identifier` | Yes | No | None | Exact render sandbox policy ID. |
@@ -3343,8 +3360,8 @@ Native and portable bundle admission MUST require exactly one required
 media type, canonical closed Table 20-A bytes and schema-domain digest matching
 the root's `toolchain_snapshot_sha256`. The recorded `created_at` equals the
 render admission instant. The validation-artifact roster contains exactly
-`validation/summary.json` and `validation/toolchain.json` in that order. Renderer
-and browser presence must agree with the bundle's source and rendered roles;
+`validation/summary.json` and `validation/toolchain.json` in that order.
+Renderer presence must agree with the bundle's source and rendered roles;
 unused nullable members remain null. Digest shapes, required non-null arrays,
 the fixed environment values and ordered unique environment-name bindings are
 validated independently of the outer file hash. These checks read retained
@@ -3360,11 +3377,10 @@ rendered-byte determinism for a different installation.
 | `viewport_css_px` | `1280x720` | Exact `1280x720` | None | Materialize `1280x720`. |
 | `device_scale_factor` | `1` | Exact integer `1` | None | Materialize `1`. |
 | `color_scheme` | `light` | `light` or `dark` | Template render profile only | Materialize `light`. |
-| `browser_launch_args[]` | `[]` | Exact Core 04 sandbox profile array | Core 04 render sandbox profile only | Materialize `[]`. |
 | `env_allowlist[]` | `[]` | Exact Core 04 sandbox profile array of names and value digests | Core 04 render sandbox profile only | Materialize `[]`. |
 
 **REQ-RPT-099**
-Rendered-byte determinism is scoped to the exact toolchain snapshot and render environment. An implementation MUST NOT claim byte-identical rendered outputs across undeclared host machines, font sets, locales, timezones, Chromium executables, or viewport settings.
+Rendered-byte determinism is scoped to the exact toolchain snapshot and render environment. An implementation MUST NOT claim byte-identical rendered outputs across undeclared host machines, font sets, locales, timezones, renderer installations, or viewport settings.
 
 **REQ-RPT-099a**
 The claimed profile requires `snapshot_reporting.runtime_receipt_path`, a canonical
@@ -3665,8 +3681,8 @@ generated diagram and PDF files remain owned by the bundle's output inventory.
 
 **REQ-RPT-103e**
 Local theme assets use `reporting_theme_css_v1`, a closed presentation profile
-over the installed `default` theme. They do not install a Slidev package, expose
-internal component selectors, or supply executable setup. A template containing
+over the slide kit's default look of a report. They do not install a package,
+expose internal selectors, or supply executable setup. A template containing
 local theme assets MUST support only `slidev`. It MUST declare exactly one
 `text/css; charset=utf-8` entry at `theme/style.css`, at most two `font/woff2`
 files at `theme/fonts/{asset_id}.woff2`, and at most one PNG or passive SVG logo
@@ -3710,7 +3726,7 @@ than a collection, declare their exact file length, 1–256 tables, a nonempty
 bounded compressed block, and at most 64 MiB of reconstructed font data.
 Reserved fields and optional metadata/private blocks are zero in this profile.
 Header admission does not assert that compressed font data is valid: the
-confined browser MUST successfully decode and load every declared font before
+confined renderer MUST successfully decode and load every declared font before
 PDF production. Missing styles, failed fonts and fallback caused by a declared
 font's load failure fail the attempt. The complete usable font and font
 configuration inventory, including this stylesheet and its font files, is
@@ -3871,8 +3887,8 @@ redaction profile view are required replay inputs, not sensitive reveal maps.
 
 PNG and JPEG assets must have headers consistent with their declared media type,
 positive dimensions and at most 40,000,000 decoded pixels. SVG assets pass the
-passive SVG validator without repair. These checks precede sandbox launch;
-browser decoding and successful image load remain required before PDF capture.
+passive SVG validator without repair. These checks precede sandbox launch; the
+renderer MUST still decode every image before the PDF is kept.
 Local-image URLs are segment-wise UTF-8 percent-encoded when serialized into
 Markdown. Decoding that relative URL must yield exactly the declared bundle path;
 encoding cannot change the manifest path or authorize another resource.
@@ -4457,36 +4473,35 @@ Render timeouts MUST use Table 24-B. The operative timeout for each stage is the
 
 | Boundary | Rule |
 | --- | --- |
-| Network | Only loopback connections required to drive the local renderer are allowed; non-loopback DNS, TCP, UDP, and HTTP(S) attempts fail. |
+| Network | None. Every connection, lookup and listening socket of the renderer fails, loopback included. |
 | Package resolution | No package install or remote resolution during release rendering. |
-| Filesystem read | Only render working directory, declared template pack directory, pinned package store, declared local assets, and the complete installed runtime admitted under Core 04 REQ-04-046c (Node, headless shell, launcher, shared libraries, local fonts and their configuration). Private namespace kernel interfaces required by these executables grant no host-file or host-process visibility. |
+| Filesystem read | Only render working directory, declared template pack directory, pinned package store, declared local assets, and the complete installed runtime admitted under Core 04 REQ-04-046c (Node, launcher, shared libraries, local fonts and their configuration). Private namespace kernel interfaces required by these executables grant no host-file or host-process visibility. |
 | Filesystem write | Only isolated render working directory and diagnostic directory. |
 | Environment | Only `env_allowlist[]`. |
 | URL schemes | Relative bundle paths only. `http:`, `https:`, protocol-relative URLs, external `file:`, `data:`, and `javascript:` are invalid. |
-| Browser content | No iframes, remote embeds, scripts, arbitrary Vue, Monaco, Twoslash, code runners, or external fetch behavior. |
+| Drawn content | Text and passive drawings only: no script, frame, embed, component or code runner of the input runs, and nothing is fetched. |
 | Evidence | Raw evidence bytes are not mounted unless a redacted, declared local asset has already been produced. |
 | Observation | Validation summary records `network_policy_id`, `non_loopback_outbound_attempt_count`, and first blocked destination class, not raw URLs. |
 
 **REQ-RPT-119a**
-The render sandbox loopback allow-list is closed. Allowed network activity is limited to TCP connections from renderer child processes to a loopback address (`127.0.0.1`, `::1`, or `localhost` resolving only to those addresses) on a port allocated by the render supervisor for the same render attempt. DNS resolution is allowed only for `localhost`; any other DNS query is a non-loopback outbound attempt. UDP is forbidden except operating-system loopback name-resolution mechanics required to resolve `localhost` to loopback. A connection to a loopback port not allocated for the same render attempt MUST fail with `failure_code='security_sandbox_violation'` and `reason_code='loopback_not_declared'`. A non-loopback DNS, TCP, UDP, HTTP, or HTTPS attempt MUST fail with `failure_code='remote_asset_reference'` and `reason_code='outbound_request_observed'`.
+The render sandbox admits no network destination. An attempt to connect to or listen on a loopback address MUST fail with `failure_code='security_sandbox_violation'` and `reason_code='loopback_not_declared'`. A DNS query and a non-loopback TCP, UDP, HTTP, or HTTPS attempt MUST fail with `failure_code='remote_asset_reference'` and `reason_code='outbound_request_observed'`.
 
 **REQ-RPT-119b**
-`render_sandbox_observation.v1` MUST use Table 24-D. Sandbox observations are validation inputs, not release content. Unknown members are invalid. Observations retained in external bundles MUST NOT contain raw URLs, hostnames other than `localhost`, request paths, query strings, IP addresses other than loopback literals, headers, cookies, credentials, or response bodies.
+`render_sandbox_observation.v2` MUST use Table 24-D. Sandbox observations are validation inputs, not release content. Unknown members are invalid. Observations retained in external bundles MUST NOT contain raw URLs, hostnames other than `localhost`, request paths, query strings, IP addresses other than loopback literals, headers, cookies, credentials, or response bodies.
 
-**Table 24-D. `render_sandbox_observation.v1` schema**
+**Table 24-D. `render_sandbox_observation.v2` schema**
 
 | Member | Type | Required | Nullable | Default | Rule |
 | --- | --- | ---: | ---: | --- | --- |
-| `schema_id` | string | Yes | No | None | Exact `render_sandbox_observation.v1`. |
+| `schema_id` | string | Yes | No | None | Exact `render_sandbox_observation.v2`. |
 | `network_policy_id` | `identifier` | Yes | No | None | Must equal toolchain snapshot `network_policy_id`. |
-| `stage` | string | Yes | No | None | §23.3 stage token. |
-| `observation_kind` | string | Yes | No | None | `loopback_allowed`, `loopback_blocked`, `non_loopback_blocked`, `filesystem_blocked`, `env_blocked`, or `url_scheme_blocked`. |
-| `destination_class` | string | Yes | Yes | None | `dns`, `tcp`, `udp`, `http`, `https`, `file`, `data`, `javascript`, `loopback`, or null when not network-related. |
-| `allowed` | boolean | Yes | No | None | True only for `loopback_allowed`. |
-| `attempt_count` | `finite_integer` | Yes | No | None | Count of equivalent observations after coalescing by stage, kind, and destination class. |
-| `loopback_port_ref` | `identifier` | Yes | Yes | None | Non-null only for supervisor-allocated loopback ports; it is an opaque per-attempt ID, not the numeric port. |
+| `stage` | string | Yes | No | None | §23.3 stage token. One record covers every start of the renderer in that stage. |
+| `observations[]` | array of closed `{observation_kind, destination_class, attempt_count}` objects | Yes | No | None | Every blocked attempt of the stage, sorted bytewise by `observation_kind`, then by `destination_class` with null first; no duplicates. Empty when nothing was blocked. |
+| `observations[].observation_kind` | string | Yes | No | None | `loopback_blocked`, `non_loopback_blocked`, `filesystem_blocked`, `env_blocked`, or `url_scheme_blocked`. |
+| `observations[].destination_class` | string | Yes | Yes | None | `dns`, `tcp`, `udp`, `http`, `https`, `file`, `data`, `javascript`, `loopback`, or null when not network-related. |
+| `observations[].attempt_count` | `finite_integer` | Yes | No | None | Count of equivalent observations after coalescing by stage, kind, and destination class. |
 
-If a render attempt performs browser rendering and emits no sandbox observation evidence, validation MUST fail with `failure_code='security_sandbox_violation'` and `reason_code='sandbox_observation_missing'`.
+A render attempt that starts the renderer ends with the supervisor's closing observation record, which says that the sandbox was in force and lists the observations, or none. If that record is missing, validation MUST fail with `failure_code='security_sandbox_violation'` and `reason_code='sandbox_observation_missing'`.
 
 ## 24.4 Render algorithms
 
@@ -4494,7 +4509,7 @@ If a render attempt performs browser rendering and emits no sandbox observation 
 `render_mermaid_bundle_v1` MUST execute these steps in order: validate release tuple and output options; materialize export model; apply redaction and token manifests; resolve template-owned diagrams; serialize `.mmd` bytes for retained diagrams under §16; render the admitted SVG output according to §7.5 and §22; validate rendered SVG security when SVG is emitted; validate sandbox evidence; build bundle manifest; run determinism validation for external release under REQ-RPT-122a; persist bundle only after validation passes.
 
 **REQ-RPT-121**
-`render_slidev_bundle_v1` MUST execute these steps in order: validate release tuple and output options; materialize export model; apply redaction and token manifests; resolve template-owned diagrams; for each retained diagram in `diagram_id` order, produce Mermaid source and rendered SVG through `mermaid_source_serialize_v4`; generate the deck model using `derive_deck_v1`; embed diagram outputs into the deck model using local bundle paths only; serialize `slides.md` under §18; render the admitted PDF output according to §7.5 and §22; validate rendered SVG security for emitted diagram SVG files; validate click page count; validate sandbox evidence; build bundle manifest; run determinism validation for external release under REQ-RPT-122a; persist bundle only after validation passes.
+`render_slidev_bundle_v1` MUST execute these steps in order: validate release tuple and output options; materialize export model; apply redaction and token manifests; resolve template-owned diagrams; for each retained diagram in `diagram_id` order, produce Mermaid source and rendered SVG through `mermaid_source_serialize_v4`; generate the deck model using `derive_deck_v1`; embed diagram outputs into the deck model using local bundle paths only; serialize `slides.md` under §18; draw the admitted PDF output from the deck model under REQ-RPT-092a, according to §7.5 and §22; validate rendered SVG security for emitted diagram SVG files; validate click page count; validate sandbox evidence; build bundle manifest; run determinism validation for external release under REQ-RPT-122a; persist bundle only after validation passes.
 
 **REQ-RPT-122**
 For external release, the same tuple rendered twice in clean working directories under the same toolchain snapshot MUST produce byte-identical canonical export model, redaction manifest, token manifest, toolchain snapshot, validation summary, render-bundle manifest, and `output_sha256`. A mismatch MUST fail with `failure_code='nondeterministic_render'` and a reason code identifying the first mismatching artifact class.
@@ -4651,7 +4666,7 @@ result exercises production code and proves the complete observable outcome.
 | `RPT-FIX-055` | Generic schema failures before and after render admission. | Missing members, unknown members, invalid nulls, invalid types, scalar violations, order drift, and duplicate array items map to Table 23-C2 reason codes. |
 | `RPT-FIX-056` | Render timeout after partial renderer files are created. | Renderer process group is terminated then killed after 2 seconds if needed, partial release-output files are deleted, and no approvable bytes are exposed. |
 | `RPT-FIX-057` | Atomic publish race with a missing staged file. | Release remains unpublished and fails with `bundle_manifest_invalid`, `atomic_publish_failed`. |
-| `RPT-FIX-058` | Browser render with loopback access, undeclared loopback access, non-loopback DNS, and missing sandbox evidence. | Declared loopback is allowed; undeclared loopback fails with `loopback_not_declared`; non-loopback fails with `outbound_request_observed`; missing evidence fails with `sandbox_observation_missing`. |
+| `RPT-FIX-058` | A render whose renderer tries a loopback connection, a loopback listener, a DNS query and a non-loopback connection, and one whose closing observation record is missing. | Each loopback attempt fails with `loopback_not_declared`; each other attempt fails with `outbound_request_observed`; the missing record fails with `sandbox_observation_missing`. |
 | `RPT-FIX-067` | Bundle containing a `manifest` file item, and the same bundle with `manifest.json` present only as the root object. | Listed manifest fails with `bundle_manifest_self_reference`; unlisted root manifest verifies and determines `output_sha256`. |
 | `RPT-FIX-068` | Timeline rows tied on activity, precision, and date-entered fields but differing in `record_created_at` and `record_id`. | Rows sort by `record_created_at`, then `record_id`; missing `record_created_at` fails with `timeline_sort_key_missing`. |
 | `RPT-FIX-069` | Template `declared_limits` timeout keys and local asset references, including invalid units, unknown timeout key, undeclared asset refs, remote asset refs, `font/ttf`, unsafe SVG, and HTML. | Valid integer-second timeouts and allowed media types pass; invalid timeout keys fail with `invalid_template_timeout_key`; undeclared assets fail with `undeclared_asset_ref`; remote refs fail with `remote_asset_reference_invalid`; media mismatches fail with `invalid_asset_media_type`. |
@@ -4660,6 +4675,7 @@ result exercises production code and proves the complete observable outcome.
 | `RPT-FIX-073` | Graph-derived diagrams with one matching tuple ref, no tuple ref, duplicate tuple refs for one `graph_view_id`, absent selected result, and digest mismatch. | Exact-one immutable tuple binding renders; no binding fails with `graph_projection_not_bound`; duplicate binding fails with `graph_projection_ambiguous`; absent and mismatched refs use their exact graph adapter reasons. |
 | `RPT-FIX-074` | Mermaid output with three retained diagrams and with zero retained diagrams after filtering. | Multi-diagram output emits one `.mmd` and required render per retained diagram in `diagram_id` order; zero diagrams fail with `no_diagrams_selected`. |
 | `RPT-FIX-076` | `click_step.v1` with valid bounds and invalid zero, negative, exponent notation, decimal notation, `-0`, and above-limit ordinals or `at` values. | Valid values pass; every invalid scalar fails with `click_step_limit_exceeded` before rendered output persists. |
+| `RPT-FIX-085` | A deck with a timeline of 12 rows of two lines, 30 notes on one slide, a table of 12 columns with long addresses, a list nested three deep, a flowchart of 80 boxes, a sequence of 60 messages, a PNG larger than a page, and a slide with three steps that needs two pages. | Every text of the deck model is in the PDF's text, and in each of its page states where the slide shows it. No text or drawing lies outside a page or over another. Each further page repeats the title and, for a table, its header row. |
 
 # 27. Behavioral acceptance criteria
 
@@ -4707,7 +4723,7 @@ A conforming implementation MUST satisfy Table 27-A.
 | `RPT-AC-DECK-001` | Slide ordinals are contiguous, expected page count is deterministic, and slide resource-limit failures map to exact reason codes. |
 | `RPT-AC-SLIDEV-001` | Canonical `slides.md` bytes match golden fixtures exactly. |
 | `RPT-AC-CLICK-001` | Deck with `N` click steps exports exactly `N+1` page states per slide and fails with `click_export_page_count_mismatch` otherwise. |
-| `RPT-AC-TOOLCHAIN-001` | Missing or changed font manifest, locale, timezone, Chromium digest, viewport, or render command changes validation result or bundle hash as specified. |
+| `RPT-AC-TOOLCHAIN-001` | Missing or changed font manifest, locale, timezone, renderer installation, viewport, or render command changes validation result or bundle hash as specified. |
 | `RPT-AC-TEMPLATE-001` | Template manifests reject unknown members, unsupported required features, invalid binding patterns, undeclared assets, and unsupported output options. |
 | `RPT-AC-BUNDLE-001` | Every file role/path/media combination outside Table 22-B fails. |
 | `RPT-AC-BUNDLE-002` | `manifest.json` is not listed in `files[]`; `bundle_manifest_sha256` is computed from the root manifest excluding only its own digest field and equals `output_sha256`. |
@@ -4739,6 +4755,7 @@ A conforming implementation MUST satisfy Table 27-A.
 | `RPT-AC-DECK-002` | `derive_deck_v1` and `serialize_block_markdown_v1` produce golden deck models and `slides.md` bytes for every Table 18-D block kind, including list-depth failure. |
 | `RPT-AC-DOCUMENTARY-001` | Source capture and paragraph field projections preserve Unicode, HT, CR, and CRLF exactly; generated Markdown encodes HT/CR as inert character references, while one-line fields retain stricter admission and other control characters fail. |
 | `RPT-AC-DECK-003` | Deck title defaulting and validation follow REQ-RPT-087c, and `field_value_to_text_v1` stringifies every valid scalar and scalar array while rejecting objects and nested arrays. |
+| `RPT-AC-DECK-004` | Everything a slide holds is visible in the PDF under REQ-RPT-096a, with further pages where one does not hold it. |
 | `RPT-AC-MMD-004` | Mermaid node and participant IDs are ordinal, independent of source vertex-ref characters, and dangling edge endpoints fail. |
 | `RPT-AC-GRAPH-003` | Graph-derived diagrams consume only exact retained contributions identified by `source_projection_ref.v2`; Reporting does not construct ad hoc projection input during materialization or render execution. |
 | `RPT-AC-GRAPH-006` | Network Flow label components enter typed disclosure and redaction; internal endpoint and temporal labels use only deterministic post-redaction components or ordinals, external release remains fail-closed without a separately adopted allow rule, and input admission uses result-before-declaration lock order. |
@@ -4751,7 +4768,7 @@ A conforming implementation MUST satisfy Table 27-A.
 | `RPT-AC-VALID-001` | Validation summaries serialize `safe_details`, Table 23-B1 issue items, retained issue limits, evaluated issue counts, and truncation warnings deterministically. |
 | `RPT-AC-VALID-002` | Generic schema failures map to Table 23-C2 reason codes and `first_failure.v1` copies the first ordered issue exactly. |
 | `RPT-AC-SANDBOX-002` | Rendered SVG files outside the Table 24-E safety subset, including scripts, event attributes, foreign objects, disallowed elements, style blocks or attributes, external hrefs, `data:` URLs, and external `url()` references, fail with `external_reference_in_rendered_output`. |
-| `RPT-AC-SANDBOX-003` | Sandbox observations use `render_sandbox_observation.v1`; declared loopback is allowed, undeclared loopback and non-loopback attempts fail with exact reason codes, and raw URLs are not retained. |
+| `RPT-AC-SANDBOX-003` | Sandbox observations use `render_sandbox_observation.v2`; loopback and non-loopback attempts fail with exact reason codes, and raw URLs are not retained. |
 | `RPT-AC-LIFE-002` | Timeout and cancellation terminate renderer process groups, wait 2 seconds before kill, delete partial release-output files, retain only safe validation summaries, and publish bundles atomically. |
 | `RPT-AC-SLIDEV-004` | `slides.md` headmatter always emits `export.format: "pdf"`; source bytes remain stable across supported PDF and internal source-only variants. Unsupported rendered PNG/PPTX requests and template capabilities reject before render execution. |
 | `RPT-AC-MMD-005` | Mermaid bundles emit one `.mmd` and required render per retained diagram in `diagram_id` order; zero retained diagrams fail with `no_diagrams_selected`. |
@@ -4834,7 +4851,7 @@ A document revision that claims to close this draft MUST satisfy Table 29-A.
 | Registry closure | Every normative `failure_code` and `reason_code` literal appears in Table 23-E or Table 23-F. |
 | Rendered-output security | Rendered SVG self-containment checks are mandatory, and PDF/PPTX scanning remains future-only. |
 | Validation-summary closure | `safe_details.v1`, `first_failure.v1`, issue ordering, and generic schema failure mapping are closed. |
-| Sandbox observation closure | Loopback allow-list behavior and `render_sandbox_observation.v1` are closed and safe for external bundles. |
+| Sandbox observation closure | The refusal of every network attempt and `render_sandbox_observation.v2` are closed and safe for external bundles. |
 | Atomic publish closure | Timeout/cancel cleanup, process termination, partial-output deletion, and atomic bundle visibility are explicit. |
 
 # 30. Non-normative source notes

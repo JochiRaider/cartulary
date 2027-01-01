@@ -2861,6 +2861,96 @@ gap.
     ship.
   - Chromium's own license file holds LGPL and MPL texts, so a rule that
     reached what Chromium needs would rule out Chromium.
+- **F-152. What a rule on system libraries reaches.** Class: read,
+  2027-01-01 at `6f5b33af6`, in the built renderer, the package notices
+  and the inventories of the release package made from `68cd86947`. Q-20
+  as it was put to the maintainer named only what Chromium needs.
+  - Of the renderer's 41 system packages, LGPL: the C library (two
+    packages), GLib, ALSA, three of ATK, `libblkid`, `libmount`,
+    `libsystemd`, `libudev` and `bubblewrap`, which is the renderer's
+    sandbox and not a need of Chromium. MPL-2.0: NSS and NSPR. GCC's
+    runtime libraries are GPL-3 with the exception for programs that use
+    them. The rest are permissive or offer a permissive choice.
+  - Node, which runs the renderer, is linked to the C library and GCC's
+    libraries. The base of the application image holds the C library too,
+    and the list of certificate authorities, MPL-2.0. The server, the
+    migration and the operator programs are static and need neither.
+  - The release package also ships two images it does not build.
+    PostgreSQL's is Debian: 125 of its 145 packages name the GPL somewhere
+    in their license files, among them Bash, the core utilities, `tar` and
+    Readline. SeaweedFS's is Alpine: 15 of 29, among them BusyBox.
+    PostgreSQL and SeaweedFS themselves are permissive.
+- **F-153. No finished browser engine is permissive throughout.** Class:
+  read, 2027-01-01, in package registries and project pages. Nothing was
+  run.
+  - Chromium holds LGPL parts and Servo is MPL-2.0. The Rust engines that
+    print HTML without a browser, `fulgur` and `hyper-render`, are MIT or
+    Apache-2.0 and build on Stylo, which is MPL-2.0. Ladybird is BSD; what
+    it links to was not read.
+  - NetPdf 1.0 is Apache-2.0, in .NET, and names only permissive parts. It
+    does not run Mermaid, and its line breaks would have to match the
+    browser's.
+  - Libraries that write a PDF from given positions are permissive:
+    `@cantoo/pdf-lib`, `pdfkit` and `jspdf` (MIT), `krilla` (MIT or
+    Apache-2.0). They need something else to lay the slide out.
+  - The builder already draws every slide in the analyst's own browser
+    with the same slide kit, which is the one layout that ships no engine.
+    It would change REQ-RC-124 and REQ-RC-130 to REQ-RC-135, which make the
+    export a Job of the server, and generated reports, which no browser
+    draws today.
+- **F-154. PDFs and SVGs can be made without a browser.** Class: run,
+  2027-01-01 at `6f5b33af6`, in scratch space, with the slide kit's own
+  modules, the pinned Mermaid, a stand-in for a browser's page (`jsdom`
+  31.3.0 and `fontkit` 3.1.1) and `@cantoo/pdf-lib` 2.11.1. Each figure
+  compares with the installed Chromium.
+  - Seven decks of eight slides: the same characters, and every line of
+    text breaks at the same place. 0.1 to 1.4 seconds a deck. Six were
+    exported twice and were byte-identical.
+  - 50 sample diagrams of every type: all drawn, all with the same texts.
+    With true letter widths in the browser, 49 agree within 0.2% in width
+    and height. `timeline TD` is 20% taller, cause not found.
+  - 14 standalone SVGs of generated reports: the same size, texts and
+    number of parts in each.
+  - A full sample report, drawn from its content without Slidev: 14
+    pages, 67 KB, 2.6 seconds, nothing missing.
+  - Places of characters: with true letter widths, 870 of 2,953 in the
+    seven decks stand more than 1 pixel off, at most 4.5. Text that the
+    browser draws at the trial's own places has the same line widths to
+    0.1 pixels, and to 2.2 for a line of Greek, Cyrillic and accents.
+  - Chromium rounds letter widths as the builder uses it now, which moves
+    the end of a line by up to 26 pixels. `text-rendering:
+    geometricPrecision` ends that. At twice the pixel density nothing
+    changed. No other browser was tried.
+  - Long web addresses and paths break elsewhere than in Chromium. Hebrew
+    draws in the right order. Arabic and Chinese have no glyphs in the
+    deck's fonts; Chromium prints boxes, and the trial took some Arabic
+    letters from the mathematics font.
+- **F-155. A generated report loses what does not fit on a page.** Class:
+  run, 2027-01-01 at `6f5b33af6`, with the installed renderer, by the
+  text of the PDF and by eye. Not repaired.
+  - A timeline of 12 rows of two lines shows 7. Of 30 short notes on one
+    slide, 16 show.
+  - Flowcharts of 15, 20, 31 and 60 boxes show 10 of 14, 12 of 19, 11 of
+    30 and 11 of 59 labels. Of a sequence of 12 or more messages the page
+    is blank. 12 boxes and 10 messages fit, though 12 boxes ran off the
+    right edge in the sample report.
+  - No message says so, no adopted sentence covers it and no test looks
+    for it. The limits of Reporting Table 25-A admit far more than a page
+    holds. AL-18b is its rule.
+- **F-156. The release package does not supply the source of its copyleft
+  parts.** Class: read, 2027-01-01 at `6f5b33af6`. This is not legal
+  advice.
+  - The LGPL, GPL and MPL ask whoever passes a program on to supply its
+    source or say where it is. The package holds no source, offer or
+    directions, for Chromium's LGPL and MPL parts, the system libraries,
+    `bubblewrap`, or the PostgreSQL and SeaweedFS images.
+  - The application image holds the license texts. The release tool found
+    no license file in the SeaweedFS image.
+  - The renderer refuses to start when a file of its installation was
+    changed. Whether that sits with the LGPL's right to replace a library
+    is a question for a lawyer.
+  - Nothing is published: the repository has no release and no tag. The
+    duty starts when the package is given to someone.
 
 ## 5. Gap register
 
@@ -4666,8 +4756,46 @@ D-13 settle the version and the marks.**
   AL-17.
   **Answered 2026-12-31 for `lightningcss`: it goes.** "Look into it", and
   then "Yes" to "Take lightningcss out of the PDF renderer, in the
-  worktree?". What follows is D-116 and WS-23. For the system libraries
-  the recommendation stands and has no answer yet.
+  worktree?". What follows is D-116 and WS-23.
+  **Answered 2027-01-01 for the system libraries: they are in.** "Include
+  them", to "Leave Chromium's system libraries outside your license
+  rule?". The question named a dozen libraries and the loss of Chromium,
+  and not what F-152 found since. What follows is D-117 and Q-21.
+- **Q-21. How far into the release package does D-117 reach?** Raised on
+  2027-01-01 (F-152). Nothing is removed before it is answered.
+  - The application image only, which is what this project builds. PDF
+    export and generated reports get a new way to be made, and the image
+    a base without the C library.
+  - The whole package. The images of PostgreSQL and SeaweedFS are then
+    also replaced, by ones built here without the GNU tools, or no longer
+    shipped.
+  Recommended: the application image only. The two others are separate
+  programs, unchanged and published by others. Both start with the same
+  step: a trial of a PDF made in the analyst's browser.
+  Later the same day that step was not needed: the server can make the PDF
+  without a browser (F-154). What is left of this question is Node's C
+  library, `bubblewrap` and the two other images: replace each, or supply
+  its source (F-156).
+- **Q-22. Is AL-18 adopted, in which parts, and with which packages?**
+  Raised on 2027-01-01 (section 7.22). Three things to answer:
+  - AL-18a, no browser; AL-18b, nothing in a report is cut. Recommended:
+    both.
+  - The packages that stand in for the browser: `jsdom`, `fontkit`,
+    `linebreak`, `bidi-js` and `svgpath`, all MIT. Recommended: yes, each
+    at an exact version, when WS-24 starts.
+  - The PDF writer: `pdf-lib` 1.17.1, which Q-6 kept, or
+    `@cantoo/pdf-lib`, which the trial used. WS-24 tries the first one
+    first, so nothing is asked now.
+  **Answered 2027-01-01 for the unit: both parts.** "Yes adopt both parts
+  of AL-18", to "Do you adopt both parts of AL-18, or only the browser
+  part?". The packages are still to be authorized, when WS-24 starts.
+- **Q-23. Do reports stop making `slides.md`, and is the output kind
+  renamed?** Raised on 2027-01-01 (section 7.22). After AL-18a nothing in
+  the product reads the file, and no Slidev is left to prove that it
+  opens. It is useful only to someone who takes a bundle and edits the
+  text in Slidev. Dropping it changes Core 01's list of output kinds, the
+  API, the web client and a database check, so it needs a migration.
+  Recommended: decide after WS-24. Nothing waits on it.
 
 ### 6.1 Settled by recommendation
 
@@ -5538,8 +5666,8 @@ changes it.
     reading of Q-5 is no longer owed. AL-17 is the specification change
     and WS-22 the build.
   - A package with a choice of licenses counts by its permissive one.
-  - It reaches `lightningcss` (D-116). Whether it reaches the renderer's
-    system libraries is what is left of Q-20.
+  - It reaches `lightningcss` (D-116) and the renderer's system libraries
+    (D-117).
   - The maintainer added that the change also improves how diagrams are
     drawn. That is AL-17b.
 - **D-113.** One layout for every host, built on dagre's own ranks,
@@ -5586,6 +5714,25 @@ changes it.
     next. It replaces the test for `elkjs` by name.
   - The renderer's producer takes the overrides from the lockfile. It held
     a copy of them.
+- **D-117.** The rule on licenses reaches the system libraries the PDF
+  renderer needs, 2027-01-01 (Q-20). So Chromium goes, and with it the way
+  a PDF is made. How far the rule goes beyond the renderer is Q-21. No
+  workstream is opened, and nothing is removed, before that answer.
+- **D-118.** PDFs and SVGs are to be drawn by the server without a web
+  browser, 2027-01-01. The maintainer asked whether that can be done ("It
+  seem excessive to require a browser for pdf exports") and, after the
+  trial of F-154, had the change to the specification drafted. Kept over
+  two others: a PDF made in the analyst's browser, which would end exports
+  as a Job and generated reports, and keeping Chromium with its source
+  supplied. Nothing is built before AL-18 is adopted.
+- **D-119.** What completes AL-18 and was not in its draft is applied with
+  it, 2027-01-01 (section 7.22, the list of six). Each follows from an
+  adopted sentence of the unit and none asks for anything new. The
+  maintainer adopted the parts and not these places one by one, so the
+  Appendix J record says so and the closing message names them. The form
+  of the sandbox record was a choice: one record for a stage with a list,
+  kept over a further kind of observation that would mean "nothing
+  happened".
 
 ## 7. Specification units
 
@@ -5617,6 +5764,7 @@ and applied the same day (section 7.10).
 | AL-15 | Core 04 §12.3.5; Core 04 §9.1A | AL-15a: a new Core 04 requirement, REQ-04-177: an application listener offers `h2` and `http/1.1`, a WebSocket opens over HTTP/1.1 only, and an HTTP/2 connection that has had no open request for 120 seconds receives `GOAWAY` and is closed. A new Core 04 criterion for it, AC-704. AL-15b: the limits of HTTP/1.1, 5 seconds for a request header and 120 seconds between requests. | None since K-54 was answered on 2026-12-28 | K-54 | Adopted 2026-12-28 in both parts, three passages corrected (D-69): Core 04 REQ-04-177 and AC-704. Committed on `main`; section 7.16 |
 | AL-16 | Composition NLSpec | AL-16a: a new REQ-RC-042a: a read, a retirement or a save without `document` compares the stored document with its stored digest, and a mismatch answers `409` with `composition_digest_mismatch` and no part of the deck; the builder says that the deck did not open. AL-16b: starting an export makes the same comparison. A minor version. | None | F-133 | Drafted 2026-12-31, not adopted: Q-18 was answered with WS-21; section 7.20 |
 | AL-17 | Composition NLSpec §9.2, §9.3, §16; Reporting NLSpec §16.1 | AL-17a: flowcharts and state diagrams, in decks and in generated reports, use the slide kit's own layout on dagre in place of ELK, and placing a box moves no other. AL-17b: a new REQ-RC-115a: no line runs behind a box that is not one of its ends, every arrow is visible, and no box or group covers a name or a label. A Composition minor and a Reporting patch. | None | D-112, F-142 to F-144 | Drafted and adopted in both parts on 2026-12-31 (Q-19), as Report Composition 2.15.0 and Reporting 2.0.3; section 7.21. Committed on `main` the same day. WS-22 builds it |
+| AL-18 | Composition NLSpec §§1, 9.2, 11 and 16; Core 04 REQ-04-046b and REQ-04-046c; Reporting NLSpec §§1, 6, 17 to 22, 24 to 27 and 29; Testing Harness NLSpec | AL-18a: decks, report PDFs and SVGs are drawn without a web browser or Slidev, a PDF page agrees with the builder's slide within 1 pixel, and the renderer has no network at all. AL-18b: nothing a report's slide holds is cut; a full slide goes on on further pages. A Composition minor and a Reporting minor. | None | D-117, D-118, F-154, F-155 | Drafted and adopted in both parts on 2027-01-01 (Q-22, D-119), as Report Composition 2.16.0 and Reporting 2.1.0; section 7.22. Committed on `main` the same day. WS-24 builds it |
 
 ### 7.1 How the drafts are written and checked
 
@@ -9364,6 +9512,778 @@ Proposed:
     were still refused with the prototype, and two are today.
   - The analyst guide's sentence that the first placement switches the
     engine goes.
+### 7.22 AL-18, PDFs and SVGs drawn without a web browser (D-117, D-118)
+
+Drafted on 2027-01-01, at the maintainer's word ("Yes, draft the
+specification change for making PDFs without Chromium"). Adopted the same
+day in both parts, on the answer "Yes adopt both parts of AL-18". It is
+applied as Report Composition 2.16.0, Reporting 2.1.0, Core 04 and the
+Testing Harness NLSpec, with an Appendix J record, and was committed on
+`main` the same day, in one commit with this section. Nothing is built:
+WS-24 does that. The draft below stays as the record of what was offered. `After` quotes the unchanged text
+a new passage follows, `Now` the text a passage replaces, and `Proposed`
+the unit's own words.
+
+Five places changed with it that the draft had missed, and one that it
+named did not (D-119).
+
+1. Table 24-D had no form for the closing observation record that
+   REQ-RPT-119b asks for. In version 2 one record stands for a stage and
+   lists its blocked attempts in `observations[]`, empty when there were
+   none.
+2. The Table 29-A row on sandbox observations named the loopback
+   allow-list and version 1. The note below that this table holds as it
+   is was wrong.
+3. The rule on a deck's first slide named the pinned Slidev parser. None
+   is pinned now, so it names Slidev's document model.
+4. The harness paragraph on the `renderer-node` project said that its
+   integration rows reserve browser capacity and need the browser. They
+   reserve `report_renderer` capacity, and only a row that compares with a
+   browser needs one.
+5. The harness sentence on preparation gave the same rows as its example
+   and now names the comparing row.
+6. Not changed: REQ-RPT-039b lists version 2 of the toolchain snapshot
+   among what the 2.0.0 step left alone. That stays true, so it stays.
+
+The 1 pixel of REQ-RC-132a is also asked of their own slides by
+RC-FIX-101 and RC-FIX-133, and not by RC-FIX-128 alone, as note 3 below
+has it.
+
+Why adopted text changes. Chromium ships in the application image for two
+things: the PDF of a deck, and the PDF and SVGs of a generated report. The
+trial drew all of them without it (F-154). Six kinds of adopted sentence
+require a browser or assume one: Core 04 REQ-04-046b and REQ-04-046c,
+Reporting §§18, 20, 21, 22 and 24, and the harness's sentences on the
+renderer installation. The trial also found that generated reports lose
+content today (F-155), which no adopted sentence forbids.
+
+Version classes, the draft's reading and the maintainer's to confirm at
+adoption: a Composition minor, `2.16.0` as the file stands, and a Reporting
+minor, `2.1.0`. Core 04 and the harness carry no version.
+
+The unit has two parts.
+
+- **AL-18a** takes the browser out of decks, reports and the installation.
+- **AL-18b** says that nothing a report's slide holds is cut. It needs
+  AL-18a. AL-18a alone is possible and not recommended: the new drawing
+  would then be built with no rule for a slide that is too full, which is
+  how today's fault came about.
+
+#### AL-18a, no web browser
+
+**Report Composition.** §1, a new sentence group.
+
+After:
+
+> Version 2.15.0 lays out flowcharts and state diagrams with the slide kit's own
+> layout in place of ELK (REQ-RC-115). Their boxes stand in other places than
+> before unless a box was placed by hand. It says how their arrows are drawn
+> (REQ-RC-115a). It changes no member, route or error code.
+
+Proposed:
+
+> Version 2.16.0 says how closely an exported page agrees with the builder's
+> slide (REQ-RC-132a), now that the renderer draws without a web browser
+> (Reporting REQ-RPT-119). It changes no member, route or error code.
+
+REQ-RC-113, whole.
+
+Now:
+
+> Two drawings of the same diagram text, positions and block size MUST produce the
+> same SVG bytes.
+
+Proposed:
+
+> Two drawings of the same diagram text, positions and block size in the same
+> host MUST produce the same SVG bytes. A drawing in the builder and one in the
+> renderer agree under REQ-RC-132a.
+
+A new requirement after REQ-RC-132.
+
+After:
+
+> REQ-RC-123 and REQ-RC-124 and pass the pixels to the renderer. Speaker notes MUST
+> NOT appear in the PDF.
+
+Proposed:
+
+> **REQ-RC-132a**
+> A page of the PDF MUST agree with the builder's drawing of the same slide on
+> the same step:
+>
+> - both hold the same lines of text, each with the same characters in the same
+>   order, and the same blocks, marks and diagram parts;
+> - each line of text starts, ends and stands within 1 CSS pixel of its place in
+>   the builder's drawing, and so does each edge of a block, an image, a mark, a
+>   box and an arrow, measured on the slide of 1280 by 720 CSS pixels.
+>
+> This holds for every text that Table 13-A admits and for every script, and
+> does not depend on the browser or the screen the analyst uses. A character
+> that no deck font holds is drawn as the same empty box in both.
+
+Table 16-A, a new row.
+
+After:
+
+> | `RC-FIX-137` | Flowcharts and state diagrams whose arrows pass several rows of boxes and cross groups, up to the bounds of Table 9-A; arrows between a box and a group around it, in both directions; the flowcharts again with boxes placed by hand. | No line runs behind a box that is not one of its ends. Every arrow has a visible line. Without hand placement no name or label is covered. Two drawings are byte-identical. |
+
+Proposed:
+
+> | `RC-FIX-138` | The six shared test decks of RC-FIX-101; a slide whose text holds a web address and a file path that each need several lines, Greek, Cyrillic, Hebrew and accented text, symbols and an emoji; a slide with a table and a code block; and a slide for each diagram type of REQ-RC-110, each in the builder and in its exported PDF. | REQ-RC-132a holds for every page. |
+
+**Core 04.** REQ-04-046b, four places. The first sentence.
+
+Now:
+
+> The repository-controlled browser render profile MUST resolve fonts exclusively
+> from its pinned local font set and font configuration.
+
+Proposed:
+
+> The repository-controlled render profile MUST resolve fonts exclusively from
+> its pinned local font set and font configuration.
+
+Now:
+
+> The profile uses a 1280 by 720 CSS-pixel
+> browser viewport and page canvas with device scale factor 1; increasing the
+> number of pages MUST NOT increase the viewport dimensions.
+
+Proposed:
+
+> The page canvas is 1280 by 720 CSS pixels with device scale factor 1, and the
+> number of pages MUST NOT change it.
+
+Now:
+
+> These environment
+> controls MUST be applied before constructing the renderer's derived HTML and
+> browser configuration, and the resulting configuration MUST be represented in
+> the toolchain snapshot.
+
+Proposed:
+
+> These environment controls MUST be applied before the renderer draws, and the
+> resulting configuration MUST be represented in the toolchain snapshot.
+
+Now:
+
+> The process locale is `C.UTF-8`; the browser's corresponding fixed Unicode
+> English locale is `en-US`, with UTC timezone and light color scheme. Browser
+> arguments come from the installed `cartulary.reporting_browser_profile.v1` file
+> with driver defaults disabled. The browser profile directory is exactly
+> `/work/browser-profile` inside each private attempt. Arguments MUST NOT contain
+> host working paths or driver-generated random profile paths. The ordered array,
+> including the pipe transport and profile directory, is recorded without
+> normalization or omitted arguments in the toolchain snapshot.
+
+Proposed:
+
+> The process locale is `C.UTF-8` and its language `en-US`, with UTC timezone and
+> light color scheme.
+
+REQ-04-046c, five places.
+
+Now:
+
+> The browser
+> profile uses the Chromium headless-shell binary distributed by the pinned
+> Playwright package; full Chromium is not an interchangeable installation.
+
+Proposed:
+
+> The installed runtime MUST NOT contain a web browser, and rendering MUST NOT
+> start one: the renderer's own code and its pinned libraries draw every PDF and
+> SVG.
+
+Now:
+
+> this boundary does not prohibit the installed renderer's
+> declared Node, browser or rendering-library dependencies.
+
+Proposed:
+
+> this boundary does not prohibit the installed renderer's declared Node or
+> rendering-library dependencies.
+
+Now:
+
+> Chromium's shared-memory
+> files use the private attempt directory through the fixed browser profile.
+> A deployment whose outer LSM policy
+
+Proposed:
+
+> A deployment whose outer LSM policy
+
+Now:
+
+> The native supervisor owns the exact launcher, stage command, environment,
+> private working directory, and per-attempt loopback endpoint.
+
+Proposed:
+
+> The native supervisor owns the exact launcher, stage command, environment and
+> private working directory. The renderer has no network endpoint, a loopback one
+> included.
+
+Now:
+
+> These controls, installed file identities, browser arguments, and environment
+> value digests MUST be bound by the render toolchain evidence.
+
+Proposed:
+
+> These controls, installed file identities and environment value digests MUST be
+> bound by the render toolchain evidence.
+
+**Reporting.** §1, a new sentence before the one on version 2.0.3.
+
+Before:
+
+> Version `2.0.3` lays out generated flowcharts with the layout of Report
+> Composition REQ-RC-115 in place of ELK (REQ-RPT-081).
+
+Proposed:
+
+> Version `2.1.0` draws PDFs and SVGs without a web browser (REQ-RPT-092a,
+> REQ-RPT-119) and takes the members that named Slidev and a browser out of the
+> toolchain snapshot (Table 20-A).
+
+REQ-RPT-001, one bullet.
+
+Now:
+
+> - Slidev source generation, validation, rendering, and export;
+
+Proposed:
+
+> - Slidev source generation and validation, and the drawing of a report's PDF
+>   from its deck model;
+
+REQ-RPT-091a, the sentence on the dialect.
+
+Now:
+
+> The escape set is closed in Table 18-B and is defined against the pinned
+> Slidev markdown-it dialect (CommonMark plus GFM) recorded in the toolchain
+> snapshot.
+
+Proposed:
+
+> The escape set is closed in Table 18-B and is defined against CommonMark with
+> the tables, strikethrough and autolinks of GitHub Flavored Markdown.
+
+REQ-RPT-091a, from Vue compilation to the end of the render profile.
+
+Now:
+
+> After Markdown tokenization and before Vue compilation, every text token MUST
+> be emitted as inert HTML text. Escape ampersand and HTML delimiters, and encode
+> both braces as numeric character references at this final text-rendering boundary.
+> A Markdown backslash or source-level character reference alone does not satisfy
+> this boundary because Markdown can decode it before Vue compilation. Text such
+> as `{{ expression }}` MUST render literally and MUST NOT evaluate. Automatic
+> linkification and typographic substitution are disabled; plain URLs remain text.
+> Serializer-owned components such as `v-click` retain their declared behavior.
+
+Proposed:
+
+> The renderer MUST draw every text of the deck model as its characters. It MUST
+> NOT read one as Markdown, HTML, a component, an expression or a link: text such
+> as `{{ expression }}` is drawn literally, and plain URLs remain text. The PDF
+> MUST hold no script, no embedded file and no link or action that opens an
+> address.
+
+Now:
+
+> Both standalone SVG and Slidev-embedded Mermaid MUST use the same installed
+> render profile:
+
+Proposed:
+
+> A standalone SVG and a diagram in the PDF MUST use the same installed render
+> profile:
+
+Now:
+
+> Each isolated render uses `cartulary-diagram` as its renderer
+> root identity; embedded diagrams are isolated in separate shadow roots. Slidev
+> or theme defaults MUST NOT override this profile.
+
+Proposed:
+
+> Each diagram is drawn on its own, with `cartulary-diagram` as its renderer root
+> identity. Theme defaults MUST NOT override this profile.
+
+Now:
+
+> Together with the declared-asset resolution and failure rules below, this changes
+> the renderer contract to version 15; earlier rendered-byte evidence does not
+> qualify the new profile.
+
+Proposed:
+
+> Drawing without a browser is a new version of the renderer contract; rendered-byte
+> evidence of an earlier version does not qualify it.
+
+Now:
+
+> The renderer MUST resolve only declared paths through the same attempt's
+> allocated endpoint, without treating them as package imports, filesystem-relative
+> module imports or inline `data:` URLs. Missing or failed local resources and
+> failed slide imports MUST reject the export before PDF capture. A renderer error
+> layout is never a successful slide. Only closed diagnostic classes may leave the
+> native stage; resource URLs, vendor messages and input content remain excluded.
+
+Proposed:
+
+> The renderer MUST read only declared paths, from the attempt's private working
+> directory. A missing or unreadable local resource MUST reject the export before
+> any page is kept. Only closed diagnostic classes may leave the native stage;
+> resource paths, vendor messages and input content remain excluded.
+
+Now:
+
+> PDF capture MUST reconcile the Mermaid-fence inventory of each parsed source
+> slide with every corresponding print page, including expanded click states.
+> Absent, extra or not-yet-mounted components cannot establish readiness. Every
+> expected component MUST contain its completed SVG with a non-empty view box and
+> graphical content before capture, including after font and paint
+> preparation. Slide/component loading completion alone is insufficient:
+> Mermaid fills
+> its shadow root asynchronously. Font readiness, local-image decoding and the
+> two-frame paint barrier follow diagram completion. A missing or failed diagram
+> MUST fail within the stage deadline; it MUST NOT produce a partially painted PDF
+> or trigger a render-action retry.
+
+Proposed:
+
+> The renderer MUST account for every block, diagram and image of the deck model
+> on the pages of its slide, in each page state that shows it. Every diagram MUST
+> have been drawn with a non-empty view box and graphical content, and every image
+> decoded, before the PDF is kept. A missing or failed one MUST fail within the
+> stage deadline; it MUST NOT produce a PDF that lacks it or trigger a
+> render-action retry.
+
+A new requirement after REQ-RPT-092.
+
+After:
+
+> Generated `slides.md` MUST be byte-identical for the same deck model,
+> template manifest, and render environment profile. Admitted materialized
+> output-option values MUST NOT alter `slides.md` bytes; supported PDF and
+> internal source-only choices alter only render execution and bundle
+> membership. Unsupported PPTX/PNG requests fail under §7.5 rather than
+> selecting another source form. Valid Markdown variants that differ in bytes
+> are non-conformant.
+
+Proposed:
+
+> **REQ-RPT-092a**
+> The renderer MUST draw the PDF of a `slidev` release from the deck model of
+> §17, and MUST NOT read `slides.md` for it. A page shows its slide's title and
+> blocks in `block_ordinal` order, each in the form that Table 18-D gives its
+> `block_kind`: a paragraph, a bulleted list with its nested lists, a table with a
+> header row, a label with its value, a drawn diagram, an image or the overflow
+> sentence. Speaker notes MUST NOT appear in the PDF. The slide's layout says how
+> its title stands: a cover, a section page or a page of content. Sizes, spacing
+> and colors are the slide kit's visual design, except where a template's local
+> theme sets a property of REQ-RPT-103e.
+
+REQ-RPT-097, the schema's name. §6.2 and §8 name the same identifier, and both follow.
+
+Now:
+
+> `cartulary.reporting_toolchain_snapshot.v2` MUST bind every toolchain and
+> environment value that affects generated or rendered bytes.
+
+Proposed:
+
+> `cartulary.reporting_toolchain_snapshot.v3` MUST bind every toolchain and
+> environment value that affects generated or rendered bytes. Version 3 removes
+> the members of version 2 that named Slidev and a browser. A bundle that holds
+> version 2 is not a supported input, and nothing converts one.
+
+Table 20-A. In the `schema_id` row `v2` becomes `v3`, and five rows go.
+
+Now:
+
+> | `slidev_version` | string | Yes | Yes | None | Required when `output_kind='slidev'`; otherwise null. |
+> | `chromium_version` | string | Yes | Yes | None | Required when browser rendering occurs; otherwise null. |
+> | `chromium_executable_path` | `bundle_path` | Yes | Yes | None | Required render-sandbox path when browser rendering occurs; otherwise null. |
+> | `chromium_executable_sha256` | `sha256_hex` | Yes | Yes | None | Required when browser rendering occurs; otherwise null. |
+> | `browser_launch_args[]` | array | Yes | No | `[]` | Exact ordered array emitted by the Core 04 render sandbox profile; templates and release requests MUST NOT set or extend it. |
+
+Proposed: the five rows are removed.
+
+Table 20-B, one row, which goes.
+
+Now:
+
+> | `browser_launch_args[]` | `[]` | Exact Core 04 sandbox profile array | Core 04 render sandbox profile only | Materialize `[]`. |
+
+Proposed: the row is removed.
+
+REQ-RPT-098b and REQ-RPT-099.
+
+Now:
+
+> Renderer
+> and browser presence must agree with the bundle's source and rendered roles;
+
+Proposed:
+
+> Renderer presence must agree with the bundle's source and rendered roles;
+
+Now:
+
+> across undeclared host machines, font sets, locales, timezones, Chromium
+> executables, or viewport settings.
+
+Proposed:
+
+> across undeclared host machines, font sets, locales, timezones, renderer
+> installations, or viewport settings.
+
+REQ-RPT-103e, two places.
+
+Now:
+
+> Local theme assets use `reporting_theme_css_v1`, a closed presentation profile
+> over the installed `default` theme. They do not install a Slidev package, expose
+> internal component selectors, or supply executable setup.
+
+Proposed:
+
+> Local theme assets use `reporting_theme_css_v1`, a closed presentation profile
+> over the slide kit's default look of a report. They do not install a package,
+> expose internal selectors, or supply executable setup.
+
+Now:
+
+> the
+> confined browser MUST successfully decode and load every declared font before
+> PDF production.
+
+Proposed:
+
+> the confined renderer MUST successfully decode and load every declared font before
+> PDF production.
+
+§22, local images.
+
+Now:
+
+> These checks precede sandbox launch;
+> browser decoding and successful image load remain required before PDF capture.
+
+Proposed:
+
+> These checks precede sandbox launch; the renderer MUST still decode every image
+> before the PDF is kept.
+
+Table 24-C, three rows.
+
+Now:
+
+> | Network | Only loopback connections required to drive the local renderer are allowed; non-loopback DNS, TCP, UDP, and HTTP(S) attempts fail. |
+
+Proposed:
+
+> | Network | None. Every connection, lookup and listening socket of the renderer fails, loopback included. |
+
+Now:
+
+> | Filesystem read | Only render working directory, declared template pack directory, pinned package store, declared local assets, and the complete installed runtime admitted under Core 04 REQ-04-046c (Node, headless shell, launcher, shared libraries, local fonts and their configuration). Private namespace kernel interfaces required by these executables grant no host-file or host-process visibility. |
+
+Proposed:
+
+> | Filesystem read | Only render working directory, declared template pack directory, pinned package store, declared local assets, and the complete installed runtime admitted under Core 04 REQ-04-046c (Node, launcher, shared libraries, local fonts and their configuration). Private namespace kernel interfaces required by these executables grant no host-file or host-process visibility. |
+
+Now:
+
+> | Browser content | No iframes, remote embeds, scripts, arbitrary Vue, Monaco, Twoslash, code runners, or external fetch behavior. |
+
+Proposed:
+
+> | Drawn content | Text and passive drawings only: no script, frame, embed, component or code runner of the input runs, and nothing is fetched. |
+
+REQ-RPT-119a, whole.
+
+Now:
+
+> The render sandbox loopback allow-list is closed. Allowed network activity
+> is limited to TCP connections from renderer child processes to a loopback
+> address (`127.0.0.1`, `::1`, or `localhost` resolving only to those
+> addresses) on a port allocated by the render supervisor for the same render
+> attempt. DNS resolution is allowed only for `localhost`; any other DNS query
+> is a non-loopback outbound attempt. UDP is forbidden except operating-system
+> loopback name-resolution mechanics required to resolve `localhost` to
+> loopback. A connection to a loopback port not allocated for the same render
+> attempt MUST fail with `failure_code='security_sandbox_violation'` and
+> `reason_code='loopback_not_declared'`. A non-loopback DNS, TCP, UDP, HTTP,
+> or HTTPS attempt MUST fail with `failure_code='remote_asset_reference'` and
+> `reason_code='outbound_request_observed'`.
+
+Proposed:
+
+> The render sandbox admits no network destination. An attempt to connect to or
+> listen on a loopback address MUST fail with
+> `failure_code='security_sandbox_violation'` and
+> `reason_code='loopback_not_declared'`. A DNS query and a non-loopback TCP, UDP,
+> HTTP, or HTTPS attempt MUST fail with `failure_code='remote_asset_reference'` and
+> `reason_code='outbound_request_observed'`.
+
+REQ-RPT-119b and Table 24-D. The schema becomes `render_sandbox_observation.v2` wherever this NLSpec names it: `observation_kind` loses `loopback_allowed`, and the members `allowed` and `loopback_port_ref` go, since nothing is allowed. The sentence after the table.
+
+Now:
+
+> If a render attempt performs browser rendering and emits no sandbox
+> observation evidence, validation MUST fail with
+
+Proposed:
+
+> A render attempt that starts the renderer ends with the supervisor's closing
+> observation record, which says that the sandbox was in force and lists the
+> observations, or none. If that record is missing, validation MUST fail with
+
+REQ-RPT-121, one step.
+
+Now:
+
+> serialize `slides.md` under §18; render the admitted PDF output according to
+> §7.5 and §22;
+
+Proposed:
+
+> serialize `slides.md` under §18; draw the admitted PDF output from the deck model
+> under REQ-RPT-092a, according to §7.5 and §22;
+
+Tables of §§26 and 27, three rows.
+
+Now:
+
+> | `RPT-FIX-058` | Browser render with loopback access, undeclared loopback access, non-loopback DNS, and missing sandbox evidence. | Declared loopback is allowed; undeclared loopback fails with `loopback_not_declared`; non-loopback fails with `outbound_request_observed`; missing evidence fails with `sandbox_observation_missing`. |
+
+Proposed:
+
+> | `RPT-FIX-058` | A render whose renderer tries a loopback connection, a loopback listener, a DNS query and a non-loopback connection, and one whose closing observation record is missing. | Each loopback attempt fails with `loopback_not_declared`; each other attempt fails with `outbound_request_observed`; the missing record fails with `sandbox_observation_missing`. |
+
+Now:
+
+> | `RPT-AC-TOOLCHAIN-001` | Missing or changed font manifest, locale, timezone, Chromium digest, viewport, or render command changes validation result or bundle hash as specified. |
+
+Proposed:
+
+> | `RPT-AC-TOOLCHAIN-001` | Missing or changed font manifest, locale, timezone, renderer installation, viewport, or render command changes validation result or bundle hash as specified. |
+
+Now:
+
+> | `RPT-AC-SANDBOX-003` | Sandbox observations use `render_sandbox_observation.v1`; declared loopback is allowed, undeclared loopback and non-loopback attempts fail with exact reason codes, and raw URLs are not retained. |
+
+Proposed:
+
+> | `RPT-AC-SANDBOX-003` | Sandbox observations use `render_sandbox_observation.v2`; loopback and non-loopback attempts fail with exact reason codes, and raw URLs are not retained. |
+
+**Testing harness.** Five places.
+
+Now:
+
+> A Go row invoking the checkout's Reporting stage MUST declare both frontend producers,
+> reserve `renderer_browser` capacity, and use exclusive process isolation.
+
+Proposed:
+
+> A Go row invoking the checkout's Reporting stage MUST declare the frontend
+> dependency producer, reserve `report_renderer` capacity, and use exclusive
+> process isolation.
+
+Now:
+
+> the report-renderer-build operation, use exclusive process isolation, and reserve
+> `renderer_browser` capacity. The build producer depends on the frontend and
+> browser preparation producers and supplies the content-bound installation.
+
+Proposed:
+
+> the report-renderer-build operation, use exclusive process isolation, and reserve
+> `report_renderer` capacity. The build producer depends on the frontend
+> preparation producer and supplies the content-bound installation.
+
+Now:
+
+> A Vitest `renderer-node` integration row that inspects the installed adapter's
+> browser content MAY declare the same producer with exclusive process isolation
+> and `renderer_browser` capacity.
+
+Proposed:
+
+> A Vitest `renderer-node` integration row that inspects what the installed adapter
+> draws MAY declare the same producer with exclusive process isolation and
+> `report_renderer` capacity.
+
+Now:
+
+> and the Node executable and Chromium headless shell
+> directory it copies (amended 2026-12-01, G158:
+
+Proposed:
+
+> and the Node executable it copies (amended at adoption, AL-18: no browser is
+> copied; amended 2026-12-01, G158:
+
+Now:
+
+> the pinned renderer packages, Node, Chromium, local fonts, and their declared
+> native libraries.
+
+Proposed:
+
+> the pinned renderer packages, Node, local fonts, and their declared native
+> libraries.
+
+#### AL-18b, nothing in a report is cut
+
+All in Reporting. Table 17-A, one row.
+
+Now:
+
+> | `expected_export_page_count` | `finite_integer` | Yes | No | None | Sum over slides of `1 + click_steps.length`. |
+
+Proposed:
+
+> | `expected_export_page_count` | `finite_integer` | Yes | No | None | Sum over slides of `1 + click_steps.length`: the number of page states (REQ-RPT-096) and the least number of pages in the PDF. |
+
+A new requirement after REQ-RPT-096.
+
+After:
+
+> A slide with `N` click steps MUST export `N+1` page states: base state plus
+> one state after each ordinal. A rendered PDF whose page-state count differs
+> from this rule MUST fail with `failure_code='slidev_export_failed'` and
+> `reason_code='click_export_page_count_mismatch'`.
+
+Proposed:
+
+> **REQ-RPT-096a**
+> Everything a slide holds MUST be visible in the PDF, in each page state that
+> shows it. Nothing is cut at a page's edge, drawn over other content or left out.
+>
+> - Content that does not fit on a page goes on, in its order, on as many further
+>   pages of the same slide as it needs. Each repeats the slide's title, and a page
+>   that goes on with a table repeats its header row.
+> - A page ends between two lines of text. A table row that fits on a page of its
+>   own is not divided.
+> - A diagram or an image is drawn whole and in proportion, never larger than its
+>   own size, and smaller where a page does not hold it. Where the room left on a
+>   page would make it smaller than a page of its own, it starts a further page.
+> - A word, address or path that is wider than its column goes on in the next line.
+>
+> A page state has every page its slide has, so the PDF holds the pages of one state
+> together, in slide order and then in step order. REQ-RPT-096 counts states and not
+> pages. The bounds of Table 25-A hold for the whole PDF.
+
+§26, a new row after the last fixture, and §27, a new row after `RPT-AC-DECK-003`.
+
+Proposed:
+
+> | `RPT-FIX-085` | A deck with a timeline of 12 rows of two lines, 30 notes on one slide, a table of 12 columns with long addresses, a list nested three deep, a flowchart of 80 boxes, a sequence of 60 messages, a PNG larger than a page, and a slide with three steps that needs two pages. | Every text of the deck model is in the PDF's text, and in each of its page states where the slide shows it. No text or drawing lies outside a page or over another. Each further page repeats the title and, for a table, its header row. |
+
+Proposed:
+
+> | `RPT-AC-DECK-004` | Everything a slide holds is visible in the PDF under REQ-RPT-096a, with further pages where one does not hold it. |
+
+#### What the maintainer should know before adopting
+
+1. **Generated reports lose content today (F-155).** A timeline of 12 rows
+   of two lines prints 7. Of 30 notes, 16 print. A flowchart of 15 boxes
+   shows 10 of its 14 labels, and a sequence of 12 messages prints as a
+   blank page. Nothing says so to the analyst. This is a fault of what is
+   on `main`, whatever happens to Chromium, and AL-18b is its repair.
+2. What was tried (F-154). Seven decks, a full sample report, 50 sample
+   diagrams of every type and 14 of the sizes a report holds were drawn
+   without a browser. The report's SVGs had the size, the texts and the
+   number of parts of Chromium's in 14 of 14.
+3. What is not met yet. REQ-RC-132a asks for 1 pixel, which RC-FIX-128
+   already asks of one slide. In the trial about 70% of the characters in
+   seven decks stood within that, the rest up to 4.5 pixels off, and long
+   web addresses and file paths broke at other places than in the browser. The build has to
+   close this. If it cannot, the number comes back to you.
+4. Today's builder does not quite show what prints either. In the test
+   browser it rounds the width of letters, so the end of a long line stood
+   up to 26 pixels from where true widths put it. Other browsers may
+   round differently; none was tried. REQ-RC-132a ends that.
+5. What it costs. The slide kit gets a layout of its own, which has to
+   stay in step with what the builder shows. Mermaid runs on a stand-in
+   for a browser's page, so each Mermaid upgrade has to be checked
+   against it. `timeline TD` came out 20% taller, and the cause is
+   not found.
+6. New libraries, each needing your word before the build (Q-22). The
+   trial used `jsdom`, `fontkit`, `linebreak`, `bidi-js` and `svgpath`,
+   all MIT. What they bring along is permissive too. Three small ones
+   carry no license file in their package (`saxes`, `dfa`, `brotli`), so
+   their texts have to come from their projects.
+7. What it gains. No browser ships or has to be kept patched: about
+   261 MB of a 1,007 MB renderer. Slidev and Vite leave with it, which
+   are much of another 596 MB. How much was not measured.
+8. What it does not settle. Node needs the C library and the sandbox is
+   `bubblewrap`, both LGPL (F-152), and the PostgreSQL and SeaweedFS
+   images hold GPL tools. Each needs its source supplied or a
+   replacement, with or without this unit (F-156, Q-21).
+9. Reports will look different: the slide kit's look in place of
+   Slidev's default theme. Their reference outputs are made again. A
+   stored report keeps its bytes, but one rendered before the change
+   fails the new check of its toolchain record. No release outside tests
+   is known.
+10. The sandbox gets stricter. The renderer needs no connection at all,
+    so the one it has today, to itself, is closed. Case text still runs
+    through Mermaid's code, so the sandbox stays.
+11. A large diagram prints whole and small. The trial's flowchart of 60
+    boxes is complete and hard to read on one page. The unit does not
+    divide a diagram, and the analyst is not warned.
+12. Not tried: a template's own fonts, colors and logo; images in a
+    report; a slide with covered screenshots; Arabic and Japanese, which
+    no deck font holds today either.
+
+#### Notes for the reader of the draft
+
+- The output kind stays named `slidev`, and `slides.md` stays in the
+  bundle. Nothing in the product reads it after AL-18a. Dropping both is
+  Q-23: it changes Core 01's vocabulary, the API and a database check, so
+  it needs a migration and your separate word.
+- `viewport_css_px` and `device_scale_factor` keep their names though no
+  viewport is left. Templates hold the first one too (Table 21-F), and a
+  new name would change their manifest for no gain.
+- Stage names and failure codes with `slidev` in them stay, for the same
+  reason as the output kind.
+- REQ-RC-132 itself needs no change. It names the slide kit, the installed
+  renderer and no browser.
+- REQ-04-046a stays: it forbids egress beyond loopback, and REQ-RPT-119a
+  is stricter.
+- REQ-04-046d and AC-680 name Vue and Slidev as text that is shown as
+  typed. They stay as tests of hostile text.
+- The harness's `renderer_browser` becomes `report_renderer`. The
+  name is in the execution topology and the work estimates, so the build
+  changes both and generates again.
+- Core 05 and the harness sentences on the test browser are about tests
+  and stay. Table 29-A's rows hold as they are. (Corrected at adoption:
+  one row changed, see the list at the head of this section.)
+- §28's research rows on Slidev's export command are history and stay.
+- For the build, WS-24:
+  - One layout for both hosts is the clean form: the kit computes where
+    every line stands, the PDF writes it, and the builder draws the same
+    lines at the same places. Text drawn by the browser at the kit's
+    places had the same line width to 0.1 pixels for Latin text, and
+    2.2 pixels for one line of Greek, Cyrillic and accents.
+  - The in-place text editor then needs the kit's line breaks too, or
+    Design §13.2's 1 pixel fails when editing starts. This is the
+    hardest part and is not tried.
+  - `text-rendering: geometricPrecision` gives the browser true letter
+    widths.
+  - A diagram's stand-in has to answer `ex` units and `CSS.supports` for
+    colors rightly. Both were faults of the trial.
 
 ## 8. Workstreams
 
@@ -9394,6 +10314,7 @@ Proposed:
 | WS-21 A deck's digest held by the database | F-133 | Q-18, answered 2026-12-31; no unit | DONE 2026-12-31: `830799245`, merged into `main` the same day (section 12) |
 | WS-22 One permissive layout | D-112, F-142 to F-144 | AL-17 adopted (Q-19), met 2026-12-31 | DONE 2026-12-31: `9e45b686f`, merged into `main` the same day. `elkjs` is in nothing that ships, the slide kit's layout draws every flowchart and state diagram in decks and generated reports, and its lines meet REQ-RC-115a (F-145 to F-150, D-113 to D-115, section 12) |
 | WS-23 No `lightningcss` in the renderer | D-116, F-151 | Q-20 answered for it, met 2026-12-31 | DONE 2026-12-31: `4b96324cc`, merged into `main` the same day. Every npm package in the built renderer is under a permissive license, and the installed license test fails when one is not (section 12) |
+| WS-24 No web browser in the renderer | D-117, D-118, F-154, F-155 | AL-18 adopted, met 2027-01-01; its packages authorized (Q-22), open | NOT STARTED. Decks, report PDFs and SVGs drawn by the slide kit's own layout; Slidev, Vite and Chromium out of the installation; further pages for a full slide; a test that compares the builder's slide with the exported page (section 7.22) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-30 on `ebf8431dc` (section 12); `make release-check` passed later that day on `8bfda7936` |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -9716,8 +10637,14 @@ the maintainer's word:
 
 WS-22, which builds AL-17, is on `main` since 2026-12-31. WS-23, which
 leaves `lightningcss` out of the PDF renderer, is there since the same
-day, and no workstream is open. Waiting on an answer: whether the rule on
-licenses reaches the renderer's system libraries (Q-20).
+day, and no workstream is open. Since 2027-01-01 the rule on licenses
+reaches the renderer's system libraries (D-117), so Chromium is to go.
+Waiting on an answer: how far into the release package that reaches
+(Q-21). AL-18 (section 7.22) takes Chromium out. It is adopted and on
+`main` since 2027-01-01. WS-24 builds it and waits on a word for its
+packages (Q-22). Q-23 can wait. Until WS-24 is
+done the product ships Chromium, behind its specification, and generated
+reports lose content with no sign of it (F-155, K-83).
 
 Waiting on the maintainer, outside the steps: the review of the threat
 model for HTTP/2 (K-64);
@@ -9908,6 +10835,9 @@ AL-16 names `RC-FIX-136`.
 | K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
 | K-79. Four faults of diagrams that were found beside K-71 (F-135 to F-138). | An analyst who types a navy comment shape saw no label. | The first (F-135), which needs text that only typing gives, was repaired on 2026-12-31 (D-109): commit `c0881686b`, on `main` since that day. Another, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. The third, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. The last, the names of near Gantt markers (F-138), was repaired on 2026-12-31 (D-108): commit `11ca0b75a`, on `main` since that day. |
 | K-80. ELK leaves and its better placing of groups with it (F-143). | Some grouped diagrams come out wider, and a group can stand where the analyst did not expect it. | AL-17b holds the lines. Hand placement moves a group's boxes, and after AL-17 it moves no others. Repaired in part by WS-22 (D-113): each group is arranged on its own and stands among its neighbors in the order of the text, so the group that the text names first comes first. Some grouped diagrams are still wider or taller than ELK's. |
+| K-81. The PDF and the builder no longer share the browser's layout (AL-18). | A slide prints with a line broken elsewhere than the analyst saw. | REQ-RC-132a asks for 1 pixel, and RC-FIX-138 compares the two on every kind of slide. One layout for both hosts is the plan's form, with the text editor as its hard part. |
+| K-82. Mermaid draws on a stand-in for a browser's page (AL-18). | An upgrade of Mermaid measures something the stand-in answers wrongly, and a diagram prints wrong. | The comparison of F-154 over every diagram type becomes a test that runs with each upgrade. |
+| K-83. Reports lose content until WS-24 is done (F-155). | An analyst hands over a report whose timeline or diagram is cut, with no sign of it. | None today. A smaller repair inside Slidev is possible and was not looked into, because WS-24 replaces that code. |
 
 ## 11. Considered and not planned
 
@@ -13261,3 +14191,40 @@ lockfile holds 1.18.0.
     renderer rows, so they were answered from the cache.
   - Not run: the release image and its smokes, and `make check`, `make
     ci` and `make release-check` as a whole.
+- **2027-01-01, `main` pushed and Q-20 answered.** `main` went to the
+  origin at `6f5b33af6` at the maintainer's word ("Push main"). Another
+  session's `release-check` had passed on `68cd86947`, WS-23's merge (run
+  `20270101T051552Z-p3180385`, in that session's tracker), which covers
+  the release image WS-23 had not run. Then "Include them" answered Q-20.
+  New here: F-152, F-153, D-117 and Q-21. Read only: no source, no
+  specification and no package changed, and no engine was tried.
+- **2027-01-01, AL-18 drafted.** At the maintainer's word ("Yes, draft the
+  specification change for making PDFs without Chromium"). Section 7.22
+  is new, with F-154 to F-156, D-118, Q-22, Q-23, WS-24 and K-81 to K-83.
+  - The trial ran in scratch space. No source, specification or package
+    of the project changed, and nothing was built.
+  - Every `Now` and `After` quote of the section was taken from the
+    specification files by a script that stops unless the words stand
+    there exactly once.
+  - Not tried: a template's own fonts, colors and logo, images in a
+    report, a slide with covered screenshots, Node without the C library,
+    and a sandbox without `bubblewrap`.
+- **2027-01-01, AL-18 adopted in both parts.** At the maintainer's word
+  ("Yes adopt both parts of AL-18"). Applied in the main checkout, which
+  was clean: Report Composition (2.16.0), Reporting (2.1.0), Core 04, the Testing Harness NLSpec and
+  Appendix J, with a record, a ledger row, and the amendment noted in the
+  rows of SU-1 to SU-11 and SU-13 and of AL-1b.
+  - A script took the words from section 7.22, found every quote in the
+    files exactly once, and proved each change by undoing it: with all of
+    them undone, the four files hold their old words again.
+  - The recheck found five places the draft had missed and one it should
+    not have named (D-119, section 7.22).
+  - `make lint-markdown` passes in the main checkout and counts 1659
+    requirements, 727 criteria and 11742 pairs with no finding, as before.
+    Appendix F did not change.
+  - No code, test, contract or generated file changed, and no package was
+    added.
+  - Committed on `main` the same day, at the maintainer's word ("Yes commit
+    the adopted AL-18 text and the tracker, and fast-forward main to that
+    commit"), the five files in one commit with this tracker. Next: the
+    packages of Q-22, then WS-24.
