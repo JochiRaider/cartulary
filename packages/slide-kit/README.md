@@ -57,11 +57,35 @@ would take another form from a font of the machine. The stored text keeps
 them. Slide text and the text handed to Mermaid both pass through it, and
 the flowchart reader compares labels as drawn and names as stored.
 
-[Mermaid profiles](src/mermaid-profile.ts) select ELK for automatic flowcharts
-and state diagrams. The first hand placement selects `cartulary-placed`, the
-dagre-based layout in [diagram-places.ts](src/diagram-places.ts). Removing
-the last placement restores ELK. Generated reports have an independent
-release profile with ELK. Keep both engines in the frame and out of startup.
+[One layout](src/layout.ts) arranges every flowchart and state diagram, in
+decks and in generated reports. It uses the dagre layout that Mermaid is
+published with, in three steps:
+
+1. Arrange. dagre arranges each group on its own, in its own direction, and the
+   group then stands among its neighbors as one box. dagre puts boxes in ranks
+   and labels in ranks between them, so a line that crosses each rank straight,
+   at dagre's bend there, and turns only between two ranks meets no box and no
+   label. The kit sets dagre's distances here and nowhere else. The hand
+   placements are not read, so placing a box moves no other.
+2. Place. Each box the analyst placed goes to its place, and the groups around
+   it grow or shrink to hold it.
+3. Lead the rest. dagre knows nothing of a placed box, or of what stands inside
+   a group that an arrow enters. [Only those lines](src/layout-lines.ts) are led
+   around the boxes they do not connect; every line that is clear stays as
+   dagre led it. [The search for a way](src/arrow-routes.ts) adds only the boxes
+   a line runs into.
+
+A diagram of automatic height is drawn at its own size, narrowed to its column,
+and never higher than the slide's body, so none is cut at the foot of a slide.
+
+The deck and the release [profile](src/mermaid-profile.ts) both name this
+layout. Mermaid draws with its plain dagre layout and only logs a warning when
+a layout it is given by name is not registered, so a page that draws must
+register it; the renderer's pages do so in one module. ELK is not used:
+`elkjs` is under EPL-2.0, and this project ships permissive licenses only. The
+lockfile leaves it out, the Mermaid patch removes the layouts that load it, and
+the renderer's build removes the copies inside Mermaid's package and fails when
+one is left.
 
 [The flowchart reader](src/flowchart-text.ts) preserves the analyst's text.
 [Label decoding](src/flowchart-label.ts) uses the HTML named references

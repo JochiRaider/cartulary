@@ -607,6 +607,21 @@ test("an analyst ticks thirty events with branches, failures and a return in the
     const slide = document.slides.at(-1);
     assert(slide);
     checkEventMap(corpus, slide, seed.record);
+    // The whole map shows: none of it is cut at the slide's foot.
+    const canvas = slideOnCanvas(page);
+    await expect(canvas).toHaveAttribute("data-slide-state", "drawn");
+    const drawing = await canvas
+      .locator(".diagram svg.drawing")
+      .evaluate((svg) => {
+        const slide = svg.closest(".slide");
+        if (!slide) throw new Error("the drawing is on no slide");
+        const [map, paper] = [svg, slide].map((element) =>
+          element.getBoundingClientRect(),
+        ) as [DOMRect, DOMRect];
+        return { height: map.height, past: map.bottom - paper.bottom };
+      });
+    expect(drawing.height).toBeGreaterThan(0);
+    expect(drawing.past).toBeLessThanOrEqual(0);
     drafts.push(slide);
   }
   const first = itemAt(drafts, 0, "First draft"),
@@ -734,8 +749,8 @@ async function expectDeckIcons(slide: Locator, count: number) {
 
 // Report Composition RC-FIX-125 to RC-FIX-127, by RC-FIX-101's measure: a
 // bar and line chart, a pie chart, a quadrant chart, a Sankey, a fishbone and
-// a flowchart whose boxes name icons of the deck icon list, laid out by ELK
-// and placed by hand, draw in the builder and in Present, and each PDF page
+// a flowchart whose boxes name icons of the deck icon list, arranged for the
+// analyst and placed by hand, draw in the builder and in Present, and each PDF page
 // matches what Present drew within 1 px.
 test("A bar and line chart, a pie chart, a quadrant chart, a Sankey, a fishbone and flowcharts with deck icons draw in the builder and in Present, and each PDF page matches its slide within 1 px", async ({
   testActorPage: page,
@@ -768,7 +783,7 @@ test("A bar and line chart, a pie chart, a quadrant chart, a Sankey, a fishbone 
     readonly title: string;
     readonly mermaid: string;
     readonly labels: readonly string[];
-    /** The boxes placed by hand; none leaves the layout to ELK. */
+    /** The boxes placed by hand; none leaves all to the slide kit's layout. */
     readonly positions?: { box: string; x: number; y: number }[];
     /** How many deck icons the drawing holds; none when absent. */
     readonly icons?: number;

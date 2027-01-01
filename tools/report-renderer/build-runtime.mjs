@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { recordWork } from "../harness/runtime/unit-execution-record.mjs";
 import { restrictedExecutableInputRoots } from "../harness/test-catalog/restricted-input-boundary.mjs";
 import { assertDeckFace, deckFaceLicense, deckFacePath, deckFaces, fontManifestPath, fontsRoot } from "./deck-faces.mjs";
+import { filesWithElk, removeElk } from "./elk.mjs";
 import { collect, fileDigest, inventory, publishReceipt, recordKey, reusableInstallation, seal, sha } from "./installation-store.mjs";
 import { browserLicensePath, installedEntries, nodeLicensePath, noticePath, noticeText, packagesWithoutLicense, systemCopyrightPath } from "./notices.mjs";
 import { prepareSystemRoot, systemPackages } from "./system-packages.mjs";
@@ -122,7 +123,7 @@ async function inputKey() {
   const material = [];
   const file = async (label, name) => material.push(`${label}\t${name}\t${await fileDigest(name)}`);
   for (const name of ["tools/report-renderer/build-runtime.mjs", "tools/report-renderer/installation-store.mjs",
-    "tools/report-renderer/deck-faces.mjs", "tools/report-renderer/notices.mjs", "tools/report-renderer/system-packages.mjs", "tools/harness/test-catalog/restricted-input-boundary.mjs", "pnpm-lock.yaml"]) await file("repository", name);
+    "tools/report-renderer/deck-faces.mjs", "tools/report-renderer/elk.mjs", "tools/report-renderer/notices.mjs", "tools/report-renderer/system-packages.mjs", "tools/harness/test-catalog/restricted-input-boundary.mjs", "pnpm-lock.yaml"]) await file("repository", name);
   // The vendored font manifest and every vendored face, with its license.
   await file("font_manifest", fontManifestPath);
   for (const face of vendoredFaces) await file("deck_face", `${fontsRoot}/${face.path}`);
@@ -173,11 +174,14 @@ try {
   await chmod(path.join(workspace, "packages/report-renderer/package.json"), 0o644);
   await copyRegular("pnpm-lock.yaml", path.join(workspace, "pnpm-lock.yaml"));
   await writeFile(path.join(workspace, "package.json"), JSON.stringify({ private: true, packageManager: `pnpm@${pins.pnpm_version}` }));
-  await writeFile(path.join(workspace, "pnpm-workspace.yaml"), "packages:\n  - packages/report-renderer\npatchedDependencies:\n  mermaid@12.2.0: packages/report-renderer/patches/mermaid@12.2.0.patch\n");
+  await writeFile(path.join(workspace, "pnpm-workspace.yaml"), "packages:\n  - packages/report-renderer\noverrides:\n  mermaid>elkjs: '-'\npatchedDependencies:\n  mermaid@12.2.0: packages/report-renderer/patches/mermaid@12.2.0.patch\n");
   const deployed = path.join(work, "deployed");
   run(process.env.PNPM, ["--filter", "@cartulary/report-renderer", "deploy", "--prod", "--frozen-lockfile", "--ignore-scripts", "--config.inject-workspace-packages=true", "--config.node-linker=hoisted", `--store-dir=${path.join(repository, ".pnpm-store")}`, deployed], {
     cwd: workspace, env: { ...process.env, CI: "true", PATH: `${path.dirname(process.execPath)}:${process.env.PATH}` },
   });
+  removeElk(path.join(deployed, "node_modules"));
+  const withElk = filesWithElk(path.join(deployed, "node_modules"));
+  if (withElk.length > 0) throw new Error(`the renderer's packages hold ELK, which is not under a permissive license: ${withElk.join(", ")}`);
   for (const directory of ["src", "node_modules", "patches"]) {
     await copyTree(path.join(deployed, directory), path.join(root, "runtime/renderer", directory));
   }

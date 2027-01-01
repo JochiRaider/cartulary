@@ -4,9 +4,12 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  mermaid>elkjs: '-'
+
 patchedDependencies:
   mermaid@12.2.0:
-    hash: 90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f
+    hash: c3ec8c0a140046c83e6ec843812f7ff9774ad6d618cdf34e9b4727d9c5237be0
     path: packages/report-renderer/patches/mermaid@12.2.0.patch
 
 importers:
@@ -99,7 +102,7 @@ importers:
         version: 1.18.0(react@19.2.5)
       mermaid:
         specifier: 12.2.0
-        version: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
+        version: 12.2.0(patch_hash=c3ec8c0a140046c83e6ec843812f7ff9774ad6d618cdf34e9b4727d9c5237be0)
       prosemirror-history:
         specifier: 1.5.3
         version: 1.5.3
@@ -234,7 +237,7 @@ importers:
         version: 14.3.2
       mermaid:
         specifier: 12.2.0
-        version: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
+        version: 12.2.0(patch_hash=c3ec8c0a140046c83e6ec843812f7ff9774ad6d618cdf34e9b4727d9c5237be0)
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
@@ -262,7 +265,7 @@ importers:
         version: 24.10.0
       mermaid:
         specifier: 12.2.0
-        version: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
+        version: 12.2.0(patch_hash=c3ec8c0a140046c83e6ec843812f7ff9774ad6d618cdf34e9b4727d9c5237be0)
       playwright-chromium:
         specifier: 1.63.0
         version: 1.63.0
@@ -2757,9 +2760,6 @@ packages:
 
   electron-to-chromium@1.5.456:
     resolution: {integrity: sha512-8hboqI6xesozteFb8aa7OGknvxUtTeRJLz0FoePysUEh/oWbddykIGdgpEJRbPRg/nIMfBf2DFos+H2MtvJl2A==}
-
-  elkjs@0.9.3:
-    resolution: {integrity: sha512-f/ZeWvW/BCXbhGEf1Ujp29EASo/lk1FDnETgNKwJrsVvGZhUWCZyg3xLJjAsxfOmt8KjswHmI5EwCQcPMpOYhQ==}
 
   emoji-regex@10.6.0:
     resolution: {integrity: sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==}
@@ -6362,7 +6362,7 @@ snapshots:
       katex: 0.18.10
       lz-string: 1.5.0
       markdown-it-github-alerts: 1.0.1(markdown-it@14.3.2)
-      mermaid: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
+      mermaid: 12.2.0(patch_hash=c3ec8c0a140046c83e6ec843812f7ff9774ad6d618cdf34e9b4727d9c5237be0)
       monaco-editor: 0.56.0
       nanotar: 0.3.0
       pptxgenjs: 4.0.1
@@ -6469,7 +6469,7 @@ snapshots:
       '@vitejs/plugin-vue': 6.0.10(vite@8.3.4(@types/node@24.10.0)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.44(typescript@6.0.3))
       '@vitejs/plugin-vue-jsx': 5.1.6(vite@8.3.4(@types/node@24.10.0)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.44(typescript@6.0.3))
       katex: 0.18.10
-      mermaid: 12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f)
+      mermaid: 12.2.0(patch_hash=c3ec8c0a140046c83e6ec843812f7ff9774ad6d618cdf34e9b4727d9c5237be0)
       monaco-editor: 0.56.0
       shiki: 4.5.0
       unocss: 66.11.0(@oxc-project/types@0.154.0)(cac@7.1.0)(rolldown@1.2.14)(srvx@1.0.5)(vite@8.3.4(@types/node@24.10.0)(jiti@2.7.0)(yaml@2.9.1))
@@ -7894,8 +7894,6 @@ snapshots:
 
   electron-to-chromium@1.5.456: {}
 
-  elkjs@0.9.3: {}
-
   emoji-regex@10.6.0: {}
 
   emoji-regex@8.0.0: {}
@@ -8760,7 +8758,7 @@ snapshots:
 
   merge2@1.4.1: {}
 
-  mermaid@12.2.0(patch_hash=90f114479a2e827a9fd144f619457ee59fe53603a0fd4d61ce716d33a1adee6f):
+  mermaid@12.2.0(patch_hash=c3ec8c0a140046c83e6ec843812f7ff9774ad6d618cdf34e9b4727d9c5237be0):
     dependencies:
       '@braintree/sanitize-url': 7.1.2
       '@iconify/utils': 3.1.7
@@ -8776,7 +8774,6 @@ snapshots:
       dagre-d3-es: 7.0.14
       dayjs: 1.11.23
       dompurify: 3.4.17
-      elkjs: 0.9.3
       es-toolkit: 1.52.0
       katex: 0.18.10
       khroma: 2.1.0

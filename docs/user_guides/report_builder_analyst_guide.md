@@ -505,9 +505,17 @@ over the drawing, Tab moves between them, and the ribbon shows the drawing
 tools:
 
 - **Drag a box**, or press an arrow key (Shift for a larger step), to place it
-  by hand. The first hand placement switches the layout engine, so other
-  boxes and arrows can move too. **Arrange automatically** removes every
-  hand placement and restores the automatic layout.
+  by hand. No other box moves. A group grows or shrinks around its boxes,
+  and arrows find a new way where the box stands in theirs. **Arrange
+  automatically** removes every hand placement and restores the automatic
+  layout.
+- An arrow runs around every box it does not connect, also where you placed
+  one. Leave some room between boxes, and the arrows run between them rather
+  than around them all.
+- **A large drawing** is made smaller until it fits its column and the slide's
+  height, so all of it is on the slide. When its text will print small, the
+  drawer says so, and offers to split a slide that holds more than the
+  drawing.
 - **Drag from a box's connector**, the dot on its right edge, to another box
   to add an arrow. **Connect** does the same from the keyboard: with two boxes
   selected it first offers an arrow from the first to the second, then lists

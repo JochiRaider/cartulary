@@ -69,10 +69,7 @@ globalThis.kit = {
   purify,
   mermaid,
   layout: {
-    clusterDb: common.clusterDb,
     createCommonLayoutRenderer: common.createCommonLayoutRenderer,
-    sortNodesByHierarchy: common.sortNodesByHierarchy,
-    measureDagreLayout: dagre.measureDagreLayout,
     prepareLayoutForDagre: dagre.prepareLayoutForDagre,
     runDagreLayoutCore: dagre.runDagreLayoutCore,
   },

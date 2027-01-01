@@ -1155,7 +1155,7 @@ test("the preview server and the application server serve one notices text that 
     "mermaid",
     "d3",
     "dompurify",
-    "elkjs",
+    "dagre-d3-es",
     "sigma",
     "graphology",
     "graphology-utils",
@@ -1167,13 +1167,11 @@ test("the preview server and the application server serve one notices text that 
     );
     expect(entry?.text.length ?? 0, name).toBeGreaterThan(400);
   }
-  // ELK is published under a license that asks for where its source is.
-  const elk = entries.find(({ heading }) => heading[0]?.startsWith("elkjs "));
-  expect(elk?.heading.slice(1)).toEqual([
-    "License: EPL-2.0",
-    "Source: https://github.com/kieler/elkjs.git",
-  ]);
-  expect(elk?.text).toContain("Eclipse Public License - v 2.0");
+  // ELK is not under a permissive license. The client holds none of it, in
+  // the frame either, which is one document with all that Mermaid needs.
+  expect(names).not.toContain("elkjs");
+  const frame = await page.request.get(`${apiBase}${diagramFramePath}`);
+  expect(await frame.text()).not.toContain("org.eclipse.elk");
 });
 
 // AC-684, Core 04 REQ-04-046e (SU-16): Mermaid draws in a sandboxed frame

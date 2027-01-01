@@ -1,5 +1,6 @@
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
+import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +15,12 @@ import {
   installBrowserPolicy,
 } from "./browser-policy.ts";
 import { RenderFailure } from "./failure.ts";
+import {
+  arrangedMermaid,
+  layoutModules,
+  type ModulePlaces,
+  slideKitDirectory,
+} from "./mermaid-build.ts";
 import { readRendererModule, rendererModulePath } from "./module-assets.ts";
 
 // Defense at the language boundary: only owner-generated canonical source is
@@ -115,6 +122,18 @@ export function validateMermaidSource(source: string): void {
     invalid();
 }
 
+// Where the page finds its modules on the server below. The slide kit's are
+// TypeScript, which a browser reads once the types are taken out.
+const servedModules: ModulePlaces = {
+  mermaid: (relative) => `/renderer/${relative}`,
+  kit: (name) => `/kit/${name}`,
+};
+const servedLayout = new Set(layoutModules.map(servedModules.kit));
+const layoutSource = async (url: string) =>
+  stripTypeScriptTypes(
+    await readFile(path.join(slideKitDirectory, path.basename(url)), "utf8"),
+  );
+
 // The caller owns the browser, OS sandbox, allocated endpoint and stage timer.
 // This adapter owns only a closed local static server and its browser context.
 export async function renderMermaidSVG(
@@ -138,11 +157,17 @@ export async function renderMermaidSVG(
         "content-type": "text/javascript; charset=utf-8",
       });
       response.end(
-        'import mermaid from "/renderer/mermaid.esm.mjs"; globalThis.mermaid = mermaid;',
+        `${arrangedMermaid(servedModules)}globalThis.mermaid = mermaid;`,
       );
-    } else if (request.url && rendererModulePath(request.url) !== null) {
+    } else if (
+      request.url &&
+      (servedLayout.has(request.url) ||
+        rendererModulePath(request.url) !== null)
+    ) {
       try {
-        const script = await readRendererModule(packageRoot, request.url);
+        const script = servedLayout.has(request.url)
+          ? await layoutSource(request.url)
+          : await readRendererModule(packageRoot, request.url);
         response.writeHead(200, {
           "content-type": "text/javascript; charset=utf-8",
         });

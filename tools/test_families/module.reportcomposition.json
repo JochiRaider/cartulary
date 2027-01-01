@@ -3756,7 +3756,7 @@
           "deck stage in the installed renderer draws every page's slide text into the print page and never the speaker notes",
           "deck stage in the installed renderer exports a bar and line chart with categories, one with a numeric axis and a pie chart at their Table 9-A bounds, twice to the same PDF",
           "deck stage in the installed renderer exports a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds, twice to the same PDF",
-          "deck stage in the installed renderer exports flowcharts whose boxes name deck icons, laid out by ELK, placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons",
+          "deck stage in the installed renderer exports flowcharts whose boxes name deck icons, arranged and placed by hand and with every icon of the list, twice to the same PDF, which is not the PDF of the same boxes without icons",
           "deck stage in the installed renderer exports symbols, arrows and emoji in every text style from the installation's own font files, a character no file holds from the file of boxes, and the same page with and without variation selectors",
           "deck stage in the installed renderer refuses a deck naming the first slide and block at fault, the reason and the construct, and writes no PDF",
           "deck stage in the installed renderer renders the six shared decks in both page modes with the expected pages, repeatably and with nothing unsafe"
@@ -3854,7 +3854,7 @@
           "slide kit drawing in Chromium draws a quadrant chart, a Sankey and a fishbone at their Table 9-A bounds to the same bytes twice, the Sankey without a gradient and with room for every node, and refuses each one past its bound by name",
           "slide kit drawing in Chromium draws a table as rows, heading cells and cells, each column its part of the width whatever its cells hold, with nothing drawn outside a cell",
           "slide kit drawing in Chromium draws each allowed diagram type and refuses other types and Table 9-A constructs before any request leaves the page",
-          "slide kit drawing in Chromium draws flowchart boxes with listed icons under ELK and with hand placement to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws",
+          "slide kit drawing in Chromium draws flowchart boxes with listed icons, arranged and placed by hand, to the same bytes twice from the kit's own glyphs and colors, reveals and dims an icon box as any box, and refuses an unlisted icon, a participant's icon and a size no browser draws",
           "slide kit drawing in Chromium draws slide text as characters so markup, template syntax and scripts run nothing",
           "slide kit drawing in Chromium draws symbols, arrows, emoji and characters no font holds from the deck's own files in every text style, and draws no variation selector",
           "slide kit drawing in Chromium fades a dimmed block to 40% with everything drawn on it and leaves the other blocks whole",
@@ -3862,6 +3862,8 @@
           "slide kit drawing in Chromium fits small text to the slide body across reveals without resizing short columns",
           "slide kit drawing in Chromium gives a line without drawn characters the room of a line, so nothing after it is drawn over it",
           "slide kit drawing in Chromium hides later blocks and marks without moving anything else and frames each picture in its own proportions",
+          "slide kit drawing in Chromium leads the lines of flowcharts and state diagrams around every box that is not their end, shows every arrow and covers no name, and does the same twice",
+          "slide kit drawing in Chromium moves no other box when one is placed by hand, and draws the same bytes again once it is not",
           "slide kit drawing in Chromium passive SVG keeps dashes, caps, joins, italics and sequence markers only with the deck list and refuses filters with both"
         ],
         "project_id": "renderer-node"
@@ -4417,8 +4419,12 @@
       "selector": {
         "file": "packages/slide-kit/src/layout.test.ts",
         "titles": [
-          "slide kit hand placement leaves Mermaid's arrangement untouched when no named box is in the drawing",
-          "slide kit hand placement moves named boxes, regrows their group, bends parallel arrows apart and repeats exactly"
+          "slide kit hand placement leaves the arrangement untouched when no named box is in the drawing",
+          "slide kit hand placement moves named boxes, regrows their group, bends parallel arrows apart and repeats exactly",
+          "slide kit layout arranges each group on its own in its own direction, with room for its name, and places it among its neighbors as one box",
+          "slide kit layout keeps a label off every box and every other label",
+          "slide kit layout leads every line around the boxes that are not its ends, from side to side, and repeats exactly",
+          "slide kit layout leads every line around the boxes that the analyst placed, also where they touch and overlap"
         ],
         "project_id": "renderer-node"
       },
