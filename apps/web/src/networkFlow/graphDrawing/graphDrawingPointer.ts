@@ -45,13 +45,17 @@ export function graphDrawingVertexAt(
 }
 
 /**
- * How far before its box's edge a canvas is drawn, in CSS px. The browser draws
- * a canvas on whole pixels of the screen, and the box may begin between two:
- * a point measured from the box lies this much further along the picture.
+ * How far from its canvas's box the library's pointer layer begins along one
+ * axis, in CSS px. The library measures the pointer from that layer and then
+ * looks up the pixel the point falls in, counting the rows from the bottom.
+ * The browser draws the canvas on whole pixels of the screen, and the box may
+ * begin between two. So the layer begins half a pixel of the screen before the
+ * picture does: a pointer on a pixel is then measured at that pixel's middle,
+ * which falls in the same pixel from either end.
  */
-export function graphDrawingCanvasOffset(
+export function graphDrawingPointerLayerOffset(
   edge: number,
   pixelRatio: number,
 ): number {
-  return edge - Math.round(edge * pixelRatio) / pixelRatio;
+  return (Math.round(edge * pixelRatio) - 0.5) / pixelRatio - edge;
 }

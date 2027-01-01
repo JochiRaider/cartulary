@@ -801,6 +801,21 @@ export async function drawnChange(
 }
 
 /**
+ * The part of each pixel that a mark covers, from 0 to 1, by the same two
+ * pictures as `drawnChange`. A pixel on the mark's edge changes its color by
+ * as much as the mark covers of it, so the parts place the edge to a fraction
+ * of a pixel. That holds for a mark that covers some pixel whole, and where
+ * no other mark lies under it.
+ */
+export async function drawnCover(
+  page: Page,
+  before: string,
+  after: string,
+): Promise<readonly (DrawnPoint & { readonly part: number })[]> {
+  return (await readPixels(page, [before, after], null, 0.02)).pixels;
+}
+
+/**
  * The pixels of a picture that lines cover whole: lines at rest, or the ones
  * drawn raised because they are selected or pointed at.
  */
@@ -822,10 +837,11 @@ async function readPixels(
   page: Page,
   pictures: readonly string[],
   color: string | null,
-): Promise<DrawnPixels> {
+  least = 0.5,
+) {
   const frame = await captureFrame(page);
   return await page.evaluate(
-    async ({ pictures, color, width, height }) => {
+    async ({ pictures, color, least, width, height }) => {
       const read = await Promise.all(
         pictures.map(async (encoded) => {
           const picture = new Image();
@@ -857,18 +873,20 @@ async function readPixels(
         far[at] = Math.max(channel(0), channel(1), channel(2));
         greatest = Math.max(greatest, far[at] ?? 0);
       }
-      const pixels: { x: number; y: number }[] = [];
+      const pixels: { x: number; y: number; part: number }[] = [];
       for (let at = 0; at < far.length; at += 1) {
         const by = far[at] ?? 0;
         // Two captures of one picture are equal to the last bit.
-        if (asked ? by <= 4 : greatest > 8 && by >= greatest / 2)
-          pixels.push({ x: at % width, y: Math.floor(at / width) });
+        const part = asked ? Number(by <= 4) : greatest > 8 ? by / greatest : 0;
+        if (part >= least)
+          pixels.push({ x: at % width, y: Math.floor(at / width), part });
       }
       return { width, height, pixels };
     },
     {
       pictures: [...pictures],
       color,
+      least,
       width: frame.width,
       height: frame.height,
     },

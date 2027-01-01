@@ -21,6 +21,7 @@ import {
   type DrawnVertex,
   drawingMiddle,
   drawnChange,
+  drawnCover,
   drawnLinePixels,
   drawnMarks,
   drawnPicture,
@@ -303,7 +304,7 @@ async function endpointPositions(
 
 /** How far beyond its drawn edge a mark answers the pointer (Design §13.1). */
 const hitReach = 4;
-/** The whole pixels about a point that lie from `least` to `most` of it. */
+/** The pixels about a point whose middles lie from `least` to `most` of it. */
 function pixelsAround(
   { x, y }: DrawnPoint,
   least: number,
@@ -312,7 +313,7 @@ function pixelsAround(
   const found: DrawnPoint[] = [];
   for (let px = Math.floor(x - most); px <= x + most; px += 1)
     for (let py = Math.floor(y - most); py <= y + most; py += 1) {
-      const far = Math.hypot(px - x, py - y);
+      const far = Math.hypot(px + 0.5 - x, py + 0.5 - y);
       if (far >= least && far <= most) found.push({ x: px, y: py });
     }
   return found;
@@ -559,9 +560,8 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
 
   // A mark's hit area reaches 4 CSS px beyond its drawn edge and no further.
   // Each press is made with the first vertex selected and every other mark
-  // at rest, 1 to 1.7 px inside that reach or outside it: a mark's place is
-  // read to a quarter of a pixel, and the library, which finds the line, may
-  // take the pointer to be half of one from where the canvas is drawn.
+  // at rest, 0.5 to 1.2 px inside that reach or outside it: a mark's place is
+  // read to a quarter of a pixel.
   const end = at(positions, "10.0.0.4");
   const inner = at(positions, "10.0.0.3");
   const rest = at(positions, "10.0.0.1");
@@ -584,10 +584,11 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   };
   // The last vertex is left out of the selection and is 6 px across. The
   // line to it is left out too and is 1 px wide.
-  const line = (point: DrawnPoint) => fromSegment(point, inner, end);
+  const line = ({ x, y }: DrawnPoint) =>
+    fromSegment({ x: x + 0.5, y: y + 0.5 }, inner, end);
   const vertexEdge = 3 + hitReach;
   await answers(
-    pixelsAround(end, vertexEdge - 1.7, vertexEdge - 1),
+    pixelsAround(end, vertexEdge - 1.2, vertexEdge - 0.5),
     "vertex 10.0.0.4.",
     true,
   );
@@ -595,7 +596,7 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   // come from.
   const away = Math.hypot(end.x - inner.x, end.y - inner.y);
   await answers(
-    pixelsAround(end, vertexEdge + 1, vertexEdge + 1.7).filter(
+    pixelsAround(end, vertexEdge + 0.5, vertexEdge + 1.2).filter(
       (point) => Math.hypot(point.x - inner.x, point.y - inner.y) > away,
     ),
     "vertex 10.0.0.4.",
@@ -605,14 +606,14 @@ test("Network Analysis draws an accepted graph and selects from the drawing and 
   const besideLine = pixelsAround(midpoint(inner, end), 0, 12);
   await answers(
     besideLine.filter(
-      (point) => line(point) >= lineEdge - 1.7 && line(point) <= lineEdge - 1,
+      (point) => line(point) >= lineEdge - 1.2 && line(point) <= lineEdge - 0.5,
     ),
     "edge 10.0.0.3 → 10.0.0.4",
     true,
   );
   await answers(
     besideLine.filter(
-      (point) => line(point) >= lineEdge + 1 && line(point) <= lineEdge + 1.7,
+      (point) => line(point) >= lineEdge + 0.5 && line(point) <= lineEdge + 1.2,
     ),
     "edge 10.0.0.3 → 10.0.0.4",
     false,
@@ -856,8 +857,9 @@ test("Network Analysis answers the pointer and a press in a crowded drawing with
     });
   type Circle = ReturnType<typeof circles>[number];
   /**
-   * What one point asks. Every distance that decides the answer clears its
-   * bound by more than the pixel a circle's place is known to.
+   * What one pixel asks. Every distance from its middle that decides the
+   * answer clears its bound by more than the pixel a circle's place is known
+   * to.
    */
   type Question = {
     readonly point: DrawnPoint;
@@ -887,7 +889,9 @@ test("Network Analysis answers the pointer and a press in a crowded drawing with
         const beyond = drawn
           .map((circle: Circle) => ({
             endpoint: circle.endpoint,
-            by: Math.hypot(circle.x - x, circle.y - y) - circle.radius,
+            by:
+              Math.hypot(circle.x - x - 0.5, circle.y - y - 0.5) -
+              circle.radius,
           }))
           .sort((a, b) => a.by - b.by);
         const [first, second, third] = beyond;
@@ -1323,9 +1327,8 @@ test("Network Analysis draws a line from an address to itself as a whole loop in
   ).toEqual([]);
 
   // Beside an arrowhead a line answers within its hit area and not beyond it,
-  // wherever no other mark is near. A picture gives a line's edge to half a
-  // pixel, and the library reads the pointer up to a pixel beside where it is,
-  // so the points asked about clear the bound by as much.
+  // wherever no other mark is near. This reading gives a line's edge to half a
+  // pixel, so the points asked about clear the bound by a whole one.
   const heads = lines.flatMap((line) => arrowheadOf(line) ?? []);
   const asked = heads.flatMap(({ line, middle, beside }) => {
     const kind = line.ends.length === 1 ? "loop" : "line";
@@ -1341,7 +1344,7 @@ test("Network Analysis draws a line from an address to itself as a whole loop in
         clear.find(
           (each) => each.place === place && each.by >= least && each.by <= most,
         )?.point;
-      const inside = between(hitReach - 3, hitReach - 2);
+      const inside = between(hitReach - 2, hitReach - 1);
       const outside = between(hitReach + 1, hitReach + 2);
       return inside && outside
         ? [{ said: `${kind}, ${place}`, middle, inside, outside }]
@@ -1451,6 +1454,253 @@ test("Network Analysis draws a line from an address to itself as a whole loop in
   await expect(outsideView).toHaveCount(0);
   await drag(-Math.sign(off.y) * (half + 20));
   await expect(outsideView).toBeVisible();
+});
+
+/**
+ * A cut across a line along a row or a column of pixels: where the line's
+ * middle and its drawn edge lie on it, in CSS px, to a fraction of a pixel.
+ */
+type LineCut = {
+  readonly runs: "across" | "down";
+  /** The column of a cut that runs down, or the row of one that runs across. */
+  readonly at: number;
+  readonly middle: number;
+  /** From the middle to where the line's hit area ends, along the cut. */
+  readonly reach: number;
+  /** How far the line leans from the cut's normal: 1 at 45 degrees. */
+  readonly lean: number;
+  /** Whether a pixel lies on the stretch of the line about the cut. */
+  readonly holds: (pixel: DrawnPoint) => boolean;
+};
+/** The pixel of a cut. */
+const onCut = (cut: LineCut, along: number): DrawnPoint =>
+  cut.runs === "down" ? { x: cut.at, y: along } : { x: along, y: cut.at };
+/** The cuts across a line wherever its edges run straight for some pixels. */
+function cutsAcross(
+  cover: Awaited<ReturnType<typeof drawnCover>>,
+  runs: LineCut["runs"],
+): LineCut[] {
+  // The pixels of each column or row, and the unbroken runs of them.
+  const lanes = new Map<number, { along: number; part: number }[]>();
+  for (const { x, y, part } of cover) {
+    const [at, along] = runs === "down" ? [x, y] : [y, x];
+    lanes.set(at, [...(lanes.get(at) ?? []), { along, part }]);
+  }
+  const spans = new Map<number, { middle: number; size: number }[]>();
+  for (const [at, lane] of lanes) {
+    const own: { middle: number; size: number }[] = [];
+    lane.sort((a, b) => a.along - b.along);
+    for (let from = 0; from < lane.length; ) {
+      let to = from + 1;
+      while (lane[to]?.along === (lane[to - 1]?.along ?? 0) + 1) to += 1;
+      const span = lane.slice(from, to);
+      const size = span.reduce((sum, { part }) => sum + part, 0);
+      const middle =
+        span.reduce((sum, { along, part }) => sum + (along + 0.5) * part, 0) /
+        size;
+      own.push({ middle, size });
+      from = to;
+    }
+    spans.set(at, own);
+  }
+  return [...spans].flatMap(([at, own]) =>
+    own.flatMap(({ middle, size }) => {
+      const beside = [at - 4, at + 4].map((lane) =>
+        spans
+          .get(lane)
+          ?.find(
+            (span) =>
+              Math.abs(span.middle - middle) < 5 &&
+              Math.abs(span.size - size) < 0.4,
+          ),
+      );
+      const [before, after] = beside;
+      if (!before || !after) return [];
+      if (Math.abs(before.middle + after.middle - 2 * middle) > 1) return [];
+      const lean = (after.middle - before.middle) / 8;
+      return [
+        {
+          runs,
+          at,
+          middle,
+          reach: size / 2 + hitReach * Math.hypot(1, lean),
+          lean: Math.abs(lean),
+          holds: ({ x, y }) => {
+            const [lane, along] = runs === "down" ? [x, y] : [y, x];
+            return (
+              Math.abs(along + 0.5 - middle - lean * (lane - at)) <=
+              size / 2 + 1
+            );
+          },
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * Moves the drawing by less than a pixel, to where its canvas begins at these
+ * fractions of one. The rows above the drawing can leave it at any.
+ */
+async function beginCanvasAt(page: Page, x: number, y: number) {
+  const begins = await graphDrawingRegion(page).evaluate(
+    (region, wanted) => {
+      const canvas = region.querySelector("canvas");
+      if (!canvas) throw new Error("The drawing has no canvas");
+      const begin = () => {
+        const { left, top } = canvas.getBoundingClientRect();
+        return [left - Math.floor(left), top - Math.floor(top)] as const;
+      };
+      const [left, top] = begin();
+      const moved = (now: string, by: number) =>
+        `${(Number.parseFloat(now) || 0) - ((by + 1) % 1)}px`;
+      region.style.left = moved(region.style.left, left - wanted.x);
+      region.style.top = moved(region.style.top, top - wanted.y);
+      return begin();
+    },
+    { x, y },
+  );
+  // The browser keeps a length to a sixty-fourth of a pixel.
+  const off = [begins[0] - x, begins[1] - y].map((by) =>
+    Math.abs(by - Math.round(by)),
+  );
+  expect(Math.max(...off), JSON.stringify(begins)).toBeLessThan(0.04);
+}
+
+test("Network Analysis answers the pointer 4 pixels from both edges of a straight, a curved and a looped line, wherever between two pixels the drawing begins", async ({
+  page,
+}) => {
+  await openGraph(page, "GNDRAWSIDE", looped, "side-source", flowSearch);
+  const region = graphDrawingRegion(page);
+  await expect(region).toBeVisible();
+  // A capture holds the region whole only inside the window, and the region
+  // reaches the window's edge: it gets room for the moves below.
+  await region.evaluate((element) => {
+    element.style.margin = "4px";
+  });
+  await restPointer(page);
+  const { vertices } = await settledMarks(page, 3);
+  const rest = await drawnPicture(page);
+  const lines = await paintedLines(page, rest, vertices);
+  // The thin loop covers no pixel whole, so its edges cannot be placed.
+  const wide = lines.filter(({ pixels }) =>
+    pixels.some((pixel) => {
+      const own = new Set(pixels.map(pixelKey));
+      return pixelsAround({ x: pixel.x + 0.5, y: pixel.y + 0.5 }, 0, 2).every(
+        (at) => own.has(pixelKey(at)),
+      );
+    }),
+  );
+  const kindOf = (line: PaintedLine) => {
+    if (line.ends.length === 1) return "loop";
+    const between = lines.filter(
+      ({ ends }) =>
+        ends.length === 2 && ends.every((end) => line.ends.includes(end)),
+    );
+    return between.length === 1 ? "straight" : "curved";
+  };
+
+  // A picture gives an edge to less than this much of a pixel.
+  const sure = 0.25;
+  /** What a cut asks: the line's middle is raised when the line answers. */
+  type Asked = {
+    readonly said: string;
+    readonly middle: DrawnPoint;
+    readonly inside: DrawnPoint;
+    readonly outside: DrawnPoint;
+  };
+  // The layout differs from run to run, and with it where a cut lies clear.
+  const found = new Map<string, Asked[][]>();
+  for (const line of wide) {
+    const kind = kindOf(line);
+    const shown = line.pixels[Math.floor(line.pixels.length / 2)];
+    if (!shown) throw new Error("No line is painted");
+    await lineRaisedAt(page, rest, vertices, shown);
+    const cover = await drawnCover(page, rest, await drawnPicture(page));
+    const others = lines.flatMap((each) => (each === line ? [] : each.pixels));
+    const clear = (point: DrawnPoint) =>
+      vertices.every((vertex) => beyondEdge(point, vertex) > 7) &&
+      !byLabel(point, vertices, 8) &&
+      others.every((pixel) => !near(pixel, point, 13));
+    for (const runs of ["down", "across"] as const)
+      for (const cut of cutsAcross(cover, runs)) {
+        // A loop bends, so it is cut only where its edges run along the cut's
+        // normal.
+        if (cut.lean > (kind === "loop" ? 0.35 : 1.05)) continue;
+        const sides = [-1, 1].map((side) => {
+          // The pixels next to the bound whose middles clear it.
+          const bound = cut.middle + side * cut.reach;
+          const pixel = (by: number) =>
+            side < 0
+              ? Math.ceil(bound + by - 0.5)
+              : Math.floor(bound - by - 0.5);
+          return {
+            said: `${kind}, ${side} of ${JSON.stringify(cut)}`,
+            middle: onCut(cut, Math.floor(cut.middle)),
+            inside: onCut(cut, pixel(sure)),
+            outside: onCut(cut, pixel(-sure) + side),
+          };
+        });
+        // A loop's other side and a line's arrowhead answer for the line too.
+        const beyond = cover.filter((pixel) => !cut.holds(pixel));
+        if (
+          sides.every(
+            ({ inside, outside }) =>
+              clear(inside) &&
+              clear(outside) &&
+              beyond.every((pixel) => !near(pixel, outside, hitReach + 2)),
+          )
+        )
+          found.set(`${kind} ${runs}`, [
+            ...(found.get(`${kind} ${runs}`) ?? []),
+            sides,
+          ]);
+      }
+  }
+  // Every kind of line is asked, and each axis: a pointer taken to be beside
+  // where it is shows on a cut that runs along the error.
+  const kinds = [...found.keys()];
+  for (const part of ["straight", "curved", "loop", "down", "across"])
+    expect(
+      kinds.filter((kind) => kind.includes(part)),
+      `${part} in ${JSON.stringify(kinds)}`,
+    ).not.toEqual([]);
+  const asked = [...found.values()].flatMap((cuts) => evenly(cuts, 2).flat());
+
+  // On a pixel, between two, and where a picture's first pixel is a matter of
+  // rounding.
+  for (const [x, y] of [
+    [0, 0],
+    [0.3, 0.7],
+    [0.5, 0.5],
+  ] as const) {
+    await restPointer(page);
+    await beginCanvasAt(page, x, y);
+    // The picture is the same one, some whole pixels further in the capture.
+    const moved = (await settledMarks(page, 3)).vertices[0];
+    const before = vertices[0];
+    if (!moved || !before) throw new Error("No vertex is drawn");
+    const by = {
+      x: Math.round(moved.x - before.x),
+      y: Math.round(moved.y - before.y),
+    };
+    const here = (point: DrawnPoint) => ({
+      x: point.x + by.x,
+      y: point.y + by.y,
+    });
+    for (const { said, middle, inside, outside } of asked)
+      for (const [point, answers] of [
+        [inside, true],
+        [outside, false],
+      ] as const) {
+        await pointAtDrawing(page, here(point));
+        await expect
+          .poll(async () => drawnRaisedAt(page, [here(middle)]), {
+            message: `${said}, canvas at ${x}, ${y}: ${answers ? "inside" : "outside"} at ${JSON.stringify(point)}`,
+          })
+          .toEqual([answers]);
+      }
+  }
 });
 
 /**

@@ -27,7 +27,7 @@ import {
 import { graphDrawingModel } from "./graphDrawingModel";
 import {
   type GraphDrawingCircle,
-  graphDrawingCanvasOffset,
+  graphDrawingPointerLayerOffset,
   graphDrawingVertexAt,
 } from "./graphDrawingPointer";
 import {
@@ -303,13 +303,35 @@ describe("Graph drawing marks", () => {
     expect(under([large, top], 0.5)).toBe("large");
     expect(under([], 0)).toBeNull();
 
-    // A canvas whose box begins between two pixels of the screen is drawn on
-    // the nearest, and the pointer is read from there.
-    expect(graphDrawingCanvasOffset(200, 1)).toBe(0);
-    expect(graphDrawingCanvasOffset(200.4375, 1)).toBe(0.4375);
-    expect(graphDrawingCanvasOffset(200.75, 1)).toBe(-0.25);
-    expect(graphDrawingCanvasOffset(200.75, 2)).toBe(-0.25);
-    expect(graphDrawingCanvasOffset(200.5, 2)).toBe(0);
+    // A canvas whose box begins between two pixels of the screen is drawn from
+    // the nearest, and the library's pointer layer begins half a pixel before.
+    expect(graphDrawingPointerLayerOffset(200, 1)).toBe(-0.5);
+    expect(graphDrawingPointerLayerOffset(200.4375, 1)).toBe(-0.9375);
+    expect(graphDrawingPointerLayerOffset(200.75, 1)).toBe(-0.25);
+    expect(graphDrawingPointerLayerOffset(200.75, 2)).toBe(0);
+    expect(graphDrawingPointerLayerOffset(200.5, 2)).toBe(-0.25);
+    // The library looks up a picture's pixel by the pointer's distance to the
+    // layer's edge, and counts the rows from the bottom. The browser keeps a
+    // length to a sixty-fourth of a pixel. Each pixel of the picture is then
+    // the one that the library looks up for a pointer on it.
+    const size = 431;
+    const wrong: string[] = [];
+    for (const ratio of [1, 1.25, 1.5, 2, 3])
+      for (let edge = 100; edge < 102; edge += 1 / 64) {
+        const begins = Math.round(edge * ratio);
+        const layer =
+          Math.round(
+            64 * (edge + graphDrawingPointerLayerOffset(edge, ratio)),
+          ) / 64;
+        for (const pixel of [0, 1, 215, size - 1]) {
+          const along = (begins + pixel) / ratio - layer;
+          const column = Math.floor(along * ratio);
+          const row = size - 1 - Math.floor(size - along * ratio);
+          if (column !== pixel || row !== pixel)
+            wrong.push(`${ratio} ${edge} ${pixel}: ${column} ${row}`);
+        }
+      }
+    expect(wrong).toEqual([]);
 
     // The circle is the one drawn: a vertex a selection mutes is drawn at the
     // least diameter, beneath the others, and answers at that size.

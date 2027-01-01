@@ -134,13 +134,13 @@ found and left, G-28, G-29 and two tests that can fail by their own timing,
 which are now G-31 and G-32. Section 8.32 has the plan, WS-25 to WS-29 and a
 closing WS-V4. WS-25 is built and landed (section 8.33): it repairs G-31 and
 G-32, and found G-33, a product fault of the Timeline, which it repairs too.
-Nothing else of the plan is built or adopted.
+WS-26 is built and landed (section 8.34): it repairs G-28. Nothing else of
+the plan is built or adopted.
 
 Open:
 
 - Q-23 and the adoption of GD-13, which WS-27 puts to the maintainer. They
   hold up G-29 alone (section 8.32).
-- WS-26, which waits on no decision.
 - WS-7's readings and choices (section 8.9), any of which the maintainer
   may overturn. The first of them changes the rows view and the rejected
   view as well as the Graph view.
@@ -1133,7 +1133,7 @@ remediation below.**
   region; and the library's own reach fails the first of these.
 
 **G-28. A line's hit area can lie 1 px beside its picture (found by WS-24,
-section 8.24). Planned: WS-26.**
+section 8.24). REPAIRED by WS-26 (section 8.34) and landed.**
 
 - Finding, proven on the scratch page with the product's component: the
   library looks up a pixel beside the one under the pointer, for two
@@ -3002,7 +3002,7 @@ parts 1 and 2, and an answer to a request and a failed job each show it.
 | WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | DONE: built and landed 2026-12-31 (section 8.24) |
 | WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | DONE 2027-01-01 (section 8.31) |
 | WS-25 Tests that wait for what they read | G-31, G-32, G-33 | The maintainer's word to start | Built and landed 2027-01-01 (section 8.33) |
-| WS-26 One measure of the pointer | G-28 | The maintainer's word to start | Planned (section 8.32) |
+| WS-26 One measure of the pointer | G-28 | The maintainer's word to start | Built and landed 2027-01-01 (section 8.34) |
 | WS-27 The decision and the text on error texts | G-29 | Q-23; the adoption of GD-13 by name | Planned (section 8.32) |
 | WS-28 One text for each error code | G-29 | WS-27 | Planned (section 8.32) |
 | WS-29 The workbook shows the sentence | G-29 | Q-23; best after WS-28 | Planned (section 8.32) |
@@ -8077,7 +8077,8 @@ holds no uncommitted file of this plan.
 Written on 2027-01-01 on `352d39fbc`, at the maintainer's request to "Plan a
 comprehensive end-to-end solution to these outstanding issues", which named
 G-28, G-29 and the two tests of section 8.27. Their entries became G-31 and
-G-32. **Status: WS-25 is BUILT and landed (section 8.33). The rest is
+G-32. **Status: WS-25 and WS-26 are BUILT and landed (sections 8.33 and
+8.34). The rest is
 PLANNED; nothing of it is built or adopted.** The change of the HTTP layer
 that WS-28 waited for is on `main` since the same day, as `0467590f6`.
 
@@ -8359,18 +8360,114 @@ computer had just taken the port of its web server (run root
 Not run: `make check`, the visual suite, and the rows of other owners that
 only `ci` runs, apart from those named. WS-V4 covers them.
 
-**The landing.** Replayed onto `47d03928a`, which changes 47 files of the
-workbook and shares one generated file with WS-25, built again. There the
-same checks pass: the static ones, 236 affected rows (17 of them from the
+**The landing.** Replayed onto `1dfe21c45`. The main line had gained a
+change of 47 files of the workbook, which shares one generated file with
+WS-25, built again, and a change of one other tracker. There the same checks
+pass: the static ones, 236 affected rows (17 of them from the
 cache), the ten Timeline rows, the two keyboard rows and the Cisco row in a
 browser. The whole unit suite with effects 60 ms late passes there too, all
 2,012 tests. That probe itself ends with an error code: a callback that it
 delays can run after its file's page is gone ("window is not defined", four
-times), which no test meets. Then replayed once more, onto `1dfe21c45`,
-which changes one other tracker alone. Not repeated: the repeats, the
-planted faults and the run at 15 ms.
+times), which no test meets. Not repeated: the repeats, the planted faults
+and the run at 15 ms.
 
-**To take it up.** WS-26.
+**To take it up.** WS-26, which is built (section 8.34).
+
+### 8.34 WS-26: one measure of the pointer (G-28)
+
+Built on 2027-01-01 on `bdbdb84e0`, on the maintainer's "Land WS-25 on main,
+then continue with WS-26". **Status: BUILT AND LANDED.**
+
+**What was built.**
+
+- `pointerLayerBox` (`GraphDrawingSurface.tsx`) lays the library's pointer
+  layer over the picture on the screen, from the region's box and the
+  screen's scale, and returns the layer's box. It runs before each use: at a
+  move and a press of the pointer and at a turn of the wheel, in the capture
+  phase, and when the drawing itself looks again at what lies under the
+  pointer.
+- `graphDrawingPointerLayerOffset` (`graphDrawingPointer.ts`) gives the
+  layer's place on one axis: half a pixel of the screen before the picture's
+  first pixel. It replaces `graphDrawingCanvasOffset`.
+- Vertices take the library's point as it is. Lines and vertices now have
+  one measure.
+
+**A change from the plan.** No extra listener follows a change of size or of
+scale. The page can move the region without either, so the layer's place is
+set at each use and nowhere else.
+
+**What holds it.** A new browser row,
+`module.networkflow.browser_stateful.graph_drawing_line_sides`. It cuts a
+straight, a curved and a looped line where each lies clear, reads the drawn
+edge to a quarter of a pixel, and asks the pixel on either side of the 4 px
+bound, on both sides of the line. It does so with the drawing begun on a
+pixel, between two, and halfway between two. The unit test of the marks asks
+for every sixty-fourth of a pixel at scales 1, 1.25, 1.5, 2 and 3 that the
+library looks up the pixel under the pointer.
+
+Three older rows had allowed for this fault and no longer do. The selection
+row's points lie 0.5 to 1.2 px from their bounds, where it was 1 to 1.7. The
+loops row's inner points lie 1 px from theirs, where it was 2. The crowded
+drawing's row measures from a pixel's middle.
+
+**Proved in scratch, with the product's own component and real mouse input
+at the screen's real scale.** The harness's row runs at scale 1 alone,
+because a scale that the browser only emulates paints on other pixels.
+
+| Question | `main` | WS-26 |
+| --- | --- | --- |
+| The pixel looked up for a move or a press, at scales 1, 1.25, 1.5 and 2, with the region at 4 places and moved without notice | beside the pointer at 13 of the 16 resting places | the one under it, every time |
+| A press after the region moved under a resting pointer | not asked | 480 of 480 right |
+| A touch, 48 of them | 10 right | 48 right |
+| How far a line answers from its drawn edge, at scales 1, 1.25, 1.5 and 2 | not asked | 4 px to within 0.6 of a screen pixel, at 10,446 of 10,550 places; the other 104 lie on loops, beside the loop's other side or its arrowhead |
+| A drag | the ground stays under the pointer | the same |
+| A threefold zoom by the wheel: how far the ground leaves the pointer | 1.3 px at most | 0.9 px at most |
+| The region's outermost pixels | the drawing's | the same: no control lies there |
+
+The browser gives a turn of the wheel in whole CSS px, so at a scale between
+two whole numbers that event can be one pixel off. A turn of the wheel picks
+no mark.
+
+**Planted faults.** The new row fails on `main`'s drawing and on five faults
+planted in the repair, one at a time: no place across, no place down, half a
+pixel left out, no rounding, and a reach of 5 px. The sixth, a listener in the
+bubbling phase, passes the row, because it shows only when the region moves
+under a resting pointer and a press follows. The scratch page shows it: 241 of
+480 presses then begin on the pixel beside. The row first missed the rounding
+too, and got the halfway place for it.
+
+**Found while testing the row.**
+
+- It first took a loop's opposite wall and a line's own arrowhead for clear
+  ground. The product was right there: in the library's own hit picture each
+  line's area follows the line evenly. The row now keeps clear of both, and
+  with that rule none of 11,008 points over eight layouts contradicts that
+  picture at scale 1.
+- Moving the region left put it outside the window, and a capture of it then
+  held other ground. The row gives the region a margin first.
+
+**Checks in the worktree, all passing.** `make lint` with `CHECK=types`,
+`frontend`, `frontend-boundary` and `scripts`; `make source-check` with
+`CHECK=catalog`, `schema` and `generated`; `make frontend-fallow-static`; 206
+rows of `make test-slice AFFECTED=check` for the changed files, 56 of them
+from the cache; 26 graph and drawing rows in a browser; and by `make
+test-stress` ten repeats of each of the 19 drawing rows, last and alone.
+
+No golden was taken again. Nine of the ten goldens of Network Analysis are the
+same to the pixel. The saved result's differs by one level in some pixels, as
+it did before this change. In one of two runs of this code the accepted
+inspector's had a pixel that was 11 levels off; the other run and a run of
+`main`'s drawing had none. That view shows no drawing.
+
+Not run: `make check`, the rest of the visual suite, the performance
+measurements, and the rows of other owners that only `ci` runs. WS-V4 covers
+them.
+
+**The landing.** Replayed onto `8ea0df41f`, which changes documents alone and
+no file of WS-26, so the checks above hold for the landed tree and were not
+run again.
+
+**To take it up.** WS-27, which puts Q-23 and GD-13 to the maintainer.
 
 ## 9. Risks
 
@@ -9070,3 +9167,8 @@ planted faults and the run at 15 ms.
   own. The HTTP change that WS-28 waited for is on `main`. Landed in one
   commit on the maintainer's "Land WS-25 on main, then continue with
   WS-26". Next: WS-26.
+- **2027-01-01. WS-26 built and landed (section 8.34).** On the
+  maintainer's "Land WS-25 on main, then continue with WS-26" and "Land
+  WS-26 on main, then continue with WS-27". The library's pointer layer lies
+  over the picture's pixels, and one measure of the pointer serves lines and
+  vertices. Next: WS-27, which waits on Q-23 and GD-13.

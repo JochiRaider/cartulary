@@ -51,8 +51,8 @@ import {
   graphDrawingCount,
 } from "./graphDrawingModel";
 import {
-  graphDrawingCanvasOffset,
   graphDrawingHitReach,
+  graphDrawingPointerLayerOffset,
   graphDrawingVertexAt,
 } from "./graphDrawingPointer";
 import {
@@ -453,6 +453,21 @@ function followPixelRatio(ended: AbortSignal, change: () => void) {
   );
 }
 
+/**
+ * Lays the library's pointer layer over the picture on the screen and returns
+ * its box, from which every mark's pointer is measured. The library sets the
+ * layer's size and leaves its place, and the page can move the region without
+ * a word to the drawing, so this comes before each measure.
+ */
+function pointerLayerBox(sigma: DrawingSigma, canvas: HTMLElement): DOMRect {
+  const { left, top } = canvas.getBoundingClientRect();
+  const ratio = window.devicePixelRatio;
+  const layer = sigma.getMouseLayer();
+  layer.style.left = `${graphDrawingPointerLayerOffset(left, ratio)}px`;
+  layer.style.top = `${graphDrawingPointerLayerOffset(top, ratio)}px`;
+  return layer.getBoundingClientRect();
+}
+
 function reducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -608,21 +623,16 @@ function GraphDrawingCanvas({
   }).current;
   /**
    * The vertex that answers at a point of the canvas, as it is now drawn. The
-   * point is measured from the canvas's box, as the library measures one.
+   * point is measured from the library's pointer layer.
    */
   const vertexUnder = useRef((point: Point): string | null => {
     const held = drawing.current;
-    const element = container.current;
-    if (held === null || element === null) return null;
+    if (held === null) return null;
     const { sigma } = held;
     // Distances are measured in CSS px from the graph's own origin: the view
     // is moved and zoomed and never turned, so one factor serves both axes.
     const unit = sigma.getGraphToViewportRatio();
-    const box = element.getBoundingClientRect();
-    const at = sigma.viewportToGraph({
-      x: point.x + graphDrawingCanvasOffset(box.left, window.devicePixelRatio),
-      y: point.y + graphDrawingCanvasOffset(box.top, window.devicePixelRatio),
-    });
+    const at = sigma.viewportToGraph(point);
     const circles = sigma.getGraph().mapNodes((key, mark) => {
       const shown = shownVertex(held, key, mark.diameter);
       return {
@@ -668,7 +678,7 @@ function GraphDrawingCanvas({
       showPointed(null, null);
       return;
     }
-    const box = element.getBoundingClientRect();
+    const box = pointerLayerBox(sigma, element);
     const vertex = vertexUnder({
       x: pointer.x - box.left,
       y: pointer.y - box.top,
@@ -862,12 +872,21 @@ function GraphDrawingCanvas({
       held.pointer = at;
       followPointer();
     };
+    // In the capture phase, so that the library's layer is in place before the
+    // library measures the event from it.
     for (const type of ["pointermove", "pointerdown"] as const)
       element.addEventListener(
         type,
         ({ clientX, clientY }) => pointer({ x: clientX, y: clientY }),
-        { signal: listening.signal },
+        { capture: true, signal: listening.signal },
       );
+    // The browser gives a turn of the wheel in whole CSS px, so the pointer's
+    // place stays the one of its last move.
+    element.addEventListener("wheel", () => pointerLayerBox(sigma, element), {
+      capture: true,
+      passive: true,
+      signal: listening.signal,
+    });
     for (const type of ["pointerleave", "pointercancel"] as const)
       element.addEventListener(type, () => pointer(null), {
         signal: listening.signal,
