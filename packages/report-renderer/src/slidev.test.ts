@@ -113,9 +113,38 @@ layout: default
 Distinct content must produce a real second PDF page.
 `;
 
+// The licenses an npm package of the installation may have: permissive ones
+// only. A package under any other is left out of the lockfile by an override
+// in pnpm-workspace.yaml.
+const permissiveLicenses = new Set([
+  "0BSD",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BlueOak-1.0.0",
+  "CC-BY-4.0",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "PSF-2.0",
+  "Python-2.0",
+  "Unlicense",
+  "Zlib",
+]);
+
+// A choice is permissive when one of its licenses is, and a combination when
+// all are. An expression that mixes the two is refused, not guessed at.
+function isPermissive(expression: string): boolean {
+  const terms = (separator: string) =>
+    expression.replace(/^\((.*)\)$/u, "$1").split(separator);
+  const allowed = (license: string) => permissiveLicenses.has(license);
+  return terms(" OR ").some(allowed) || terms(" AND ").every(allowed);
+}
+
 // What the installation is made from carries its license text, or the
 // installation's notice names it: exactly the packages that hold no license
-// file, and no system package whose copyright file is installed.
+// file, and no system package whose copyright file is installed. Every npm
+// package is under a permissive license.
 async function expectInstalledLicenses(root: URL) {
   for (const license of [
     "runtime/node/LICENSE",
@@ -195,28 +224,41 @@ async function expectInstalledLicenses(root: URL) {
       .sort();
   const licensed: string[] = [];
   const unlicensed: string[] = [];
+  const notPermissive: string[] = [];
   const visit = async (directory: URL) => {
     const entries = await readdir(directory, { withFileTypes: true });
     const manifest = entries.some((entry) => entry.name === "package.json")
       ? (JSON.parse(
           await readFile(new URL("package.json", directory), "utf8"),
-        ) as { name?: unknown; version?: unknown })
+        ) as { name?: unknown; version?: unknown; license?: unknown })
       : {};
     if (
       typeof manifest.name === "string" &&
       typeof manifest.version === "string"
-    )
-      (entries.some(
+    ) {
+      const identity = `${manifest.name} ${manifest.version}`;
+      const text = entries.find(
         (entry) =>
           entry.isFile() &&
           /^(?:license|licence|copying|notice)(?:[._-].*)?$/iu.test(
             entry.name,
           ) &&
           !/\.(?:md|markdown)$/iu.test(entry.name),
-      )
-        ? licensed
-        : unlicensed
-      ).push(`${manifest.name} ${manifest.version}`);
+      );
+      (text ? licensed : unlicensed).push(identity);
+      // A package that declares no license is judged by its text.
+      const declared =
+        typeof manifest.license === "string"
+          ? manifest.license
+          : text &&
+              /^(?:The )?MIT License\b/u.test(
+                await readFile(new URL(text.name, directory), "utf8"),
+              )
+            ? "MIT"
+            : "none";
+      if (!isPermissive(declared))
+        notPermissive.push(`${identity}: ${declared}`);
+    }
     if (entries.some((entry) => entry.name === "node_modules"))
       await walk(new URL("node_modules/", directory));
   };
@@ -242,10 +284,7 @@ async function expectInstalledLicenses(root: URL) {
       licensed.some((entry) => entry.startsWith(`${name} `)),
       name,
     ).toBe(true);
-  // ELK is not under a permissive license, and no installation holds it.
-  expect(
-    [...licensed, ...unlicensed].filter((entry) => entry.startsWith("elkjs")),
-  ).toEqual([]);
+  expect(notPermissive).toEqual([]);
   const copyrights = await readdir(new URL("usr/share/doc/", root));
   expect(copyrights.length).toBeGreaterThan(0);
   for (const name of copyrights)

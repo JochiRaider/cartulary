@@ -4,8 +4,12 @@ packages:
 storeDir: .pnpm-store
 confirmModulesPurge: false
 overrides:
-  # elkjs is under EPL-2.0, which is not a permissive license. The patch below
-  # takes the layouts that use it out of Mermaid.
+  # The npm packages that ship are under permissive licenses only. elkjs is
+  # under EPL-2.0: the patch below takes the layouts that use it out of
+  # Mermaid. lightningcss is under MPL-2.0: Slidev's Vite loads it only to
+  # minify a production build, which the report renderer never makes.
   mermaid>elkjs: "-"
+  vite@8.3.4>lightningcss: "-"
+  "@unhead/bundler>lightningcss": "-"
 patchedDependencies:
   mermaid@12.2.0: packages/report-renderer/patches/mermaid@12.2.0.patch

@@ -174,7 +174,10 @@ try {
   await chmod(path.join(workspace, "packages/report-renderer/package.json"), 0o644);
   await copyRegular("pnpm-lock.yaml", path.join(workspace, "pnpm-lock.yaml"));
   await writeFile(path.join(workspace, "package.json"), JSON.stringify({ private: true, packageManager: `pnpm@${pins.pnpm_version}` }));
-  await writeFile(path.join(workspace, "pnpm-workspace.yaml"), "packages:\n  - packages/report-renderer\noverrides:\n  mermaid>elkjs: '-'\npatchedDependencies:\n  mermaid@12.2.0: packages/report-renderer/patches/mermaid@12.2.0.patch\n");
+  // The packages that are left out are the lockfile's own list. Deploy refuses
+  // a workspace whose overrides are not the lockfile's.
+  const overrides = /^overrides:\n(?: {2}.+\n)+/mu.exec(await readFile("pnpm-lock.yaml", "utf8"))?.[0] ?? "";
+  await writeFile(path.join(workspace, "pnpm-workspace.yaml"), `packages:\n  - packages/report-renderer\n${overrides}patchedDependencies:\n  mermaid@12.2.0: packages/report-renderer/patches/mermaid@12.2.0.patch\n`);
   const deployed = path.join(work, "deployed");
   run(process.env.PNPM, ["--filter", "@cartulary/report-renderer", "deploy", "--prod", "--frozen-lockfile", "--ignore-scripts", "--config.inject-workspace-packages=true", "--config.node-linker=hoisted", `--store-dir=${path.join(repository, ".pnpm-store")}`, deployed], {
     cwd: workspace, env: { ...process.env, CI: "true", PATH: `${path.dirname(process.execPath)}:${process.env.PATH}` },
