@@ -2,16 +2,18 @@ import type { MermaidConfig } from "mermaid";
 
 import { ink, paper, slideText } from "./colors.ts";
 import { deckFontFamily } from "./fonts.ts";
+import { slideLayoutName } from "./layout.ts";
 import type { SankeyPlan } from "./sankey-layout.ts";
 
 // Reporting's release profile: generated reports' standalone SVG and their
 // Slidev diagrams. Its values are pinned with Reporting's renderer output and
-// do not follow the deck profile. Each call returns a fresh object, so
-// Mermaid's initialization cannot change a later stage.
+// do not follow the deck profile, except for the layout, which is the deck's
+// (REQ-RPT-081): a host registers it before it draws. Each call returns a fresh
+// object, so Mermaid's initialization cannot change a later stage.
 export function releaseMermaidProfile(): MermaidConfig {
   return {
     startOnLoad: false,
-    layout: "elk",
+    layout: slideLayoutName,
     securityLevel: "strict",
     htmlLabels: false,
     deterministicIds: true,
@@ -19,7 +21,7 @@ export function releaseMermaidProfile(): MermaidConfig {
     fontFamily: "sans-serif",
     theme: "default",
     look: "classic",
-    flowchart: { htmlLabels: false, curve: "linear", useMaxWidth: false },
+    flowchart: { htmlLabels: false, useMaxWidth: false },
     sequence: {
       useMaxWidth: false,
       actorFontFamily: "sans-serif",
@@ -37,9 +39,6 @@ export function releaseMermaidProfile(): MermaidConfig {
 // arrow label no setting: it wraps at a fixed 200 px, about 17 characters at
 // the deck's 23 px, which every IPv4 address fits.
 const labelsBreakOnlyWhereTyped = Number.POSITIVE_INFINITY;
-
-// The deck layout plug-in's name (§9.3); a host registers it before drawing.
-export const placedLayoutName = "cartulary-placed";
 
 // What a drawing shows before the analyst colors anything: a light grey
 // fill, a grey line and slide text. Hue then means something the analyst or
@@ -220,10 +219,11 @@ const deckThemeColors = {
 // seed and handDrawnSeed, the deck font and no drawing filters. The visual
 // values are the design samples' (tracker §4.4). maxTextSize admits the
 // whole 64 KiB of diagram text, which Mermaid would otherwise replace with an
-// error drawing. A flowchart with hand-placed boxes uses the placed layout,
-// and a Sankey is sized and colored by its plan.
+// error drawing. Flowcharts and state diagrams use the kit's layout (§9.3), which
+// a host registers before it draws, and a Sankey is sized and colored by its
+// plan.
 export function deckMermaidProfile(
-  options: { readonly placed?: boolean; readonly sankey?: SankeyPlan } = {},
+  options: { readonly sankey?: SankeyPlan } = {},
 ): MermaidConfig {
   return {
     startOnLoad: false,
@@ -248,7 +248,7 @@ export function deckMermaidProfile(
     fontFamily: deckFontFamily,
     theme: "default",
     look: "classic",
-    layout: options.placed ? placedLayoutName : "elk",
+    layout: slideLayoutName,
     themeVariables: {
       fontFamily: deckFontFamily,
       fontSize: "23px",
@@ -257,10 +257,7 @@ export function deckMermaidProfile(
     },
     flowchart: {
       htmlLabels: false,
-      curve: "basis",
       useMaxWidth: false,
-      nodeSpacing: 40,
-      rankSpacing: 54,
       wrappingWidth: labelsBreakOnlyWhereTyped,
     },
     sequence: {

@@ -59,3 +59,119 @@
    );
  }
  __name(nonMarkdownToLines, "nonMarkdownToLines");
+--- a/dist/chunks/mermaid.core/chunk-EJLWFMJV.mjs
++++ b/dist/chunks/mermaid.core/chunk-EJLWFMJV.mjs
+@@ -45,16 +45,6 @@
+   positionEdgeLabel
+ };
+ 
+-// src/rendering-util/layout-algorithms/elk/algorithms.ts
+-var ELK_ALGORITHMS = [
+-  "elk.stress",
+-  "elk.force",
+-  "elk.mrtree",
+-  "elk.sporeOverlap",
+-  "elk.box",
+-  "elk.rectpacking"
+-];
+-
+ // src/rendering-util/render.ts
+ var layoutAlgorithms = /* @__PURE__ */ Object.create(null);
+ var registerLayoutLoaders = /* @__PURE__ */ __name((loaders) => {
+@@ -62,13 +52,9 @@
+     layoutAlgorithms[loader.name] = loader;
+   }
+ }, "registerLayoutLoaders");
+-var elkLayoutLoaders = /* @__PURE__ */ __name(() => {
+-  const loader = /* @__PURE__ */ __name(async () => await import("./elk-QONTBCTQ.mjs"), "loader");
+-  return [
+-    { name: "elk", loader, algorithm: "elk.layered" },
+-    ...ELK_ALGORITHMS.map((algorithm) => ({ name: algorithm, loader, algorithm }))
+-  ];
+-}, "elkLayoutLoaders");
++// Cartulary removes the ELK layouts here. elkjs is published under EPL-2.0,
++// which is not a permissive license, and Cartulary ships none of it: its
++// flowcharts and state diagrams use a layout of its own, built on dagre.
+ var registerDefaultLayoutLoaders = /* @__PURE__ */ __name(() => {
+   registerLayoutLoaders([
+     {
+@@ -79,15 +65,11 @@
+       name: "swimlane",
+       loader: /* @__PURE__ */ __name(async () => await import("./swimlanes-B3ENRKFQ.mjs"), "loader")
+     },
+-    // elkjs is ~1.6 MB of source, so it is excluded from the tiny build along
+-    // with the other large features. `getRegisteredLayoutAlgorithm` then falls
+-    // back to dagre for diagrams that ask for an ELK layout there.
+     ...true ? [
+       {
+         name: "cose-bilkent",
+         loader: /* @__PURE__ */ __name(async () => await import("./cose-bilkent-JH36ORCC.mjs"), "loader")
+-      },
+-      ...elkLayoutLoaders()
++      }
+     ] : []
+   ]);
+ }, "registerDefaultLayoutLoaders");
+--- a/dist/chunks/mermaid.esm/chunk-YVPGI2KZ.mjs
++++ b/dist/chunks/mermaid.esm/chunk-YVPGI2KZ.mjs
+@@ -45,16 +45,6 @@
+   positionEdgeLabel
+ };
+ 
+-// src/rendering-util/layout-algorithms/elk/algorithms.ts
+-var ELK_ALGORITHMS = [
+-  "elk.stress",
+-  "elk.force",
+-  "elk.mrtree",
+-  "elk.sporeOverlap",
+-  "elk.box",
+-  "elk.rectpacking"
+-];
+-
+ // src/rendering-util/render.ts
+ var layoutAlgorithms = /* @__PURE__ */ Object.create(null);
+ var registerLayoutLoaders = /* @__PURE__ */ __name((loaders) => {
+@@ -62,13 +52,9 @@
+     layoutAlgorithms[loader.name] = loader;
+   }
+ }, "registerLayoutLoaders");
+-var elkLayoutLoaders = /* @__PURE__ */ __name(() => {
+-  const loader = /* @__PURE__ */ __name(async () => await import("./elk-V4PLJRSU.mjs"), "loader");
+-  return [
+-    { name: "elk", loader, algorithm: "elk.layered" },
+-    ...ELK_ALGORITHMS.map((algorithm) => ({ name: algorithm, loader, algorithm }))
+-  ];
+-}, "elkLayoutLoaders");
++// Cartulary removes the ELK layouts here. elkjs is published under EPL-2.0,
++// which is not a permissive license, and Cartulary ships none of it: its
++// flowcharts and state diagrams use a layout of its own, built on dagre.
+ var registerDefaultLayoutLoaders = /* @__PURE__ */ __name(() => {
+   registerLayoutLoaders([
+     {
+@@ -79,15 +65,11 @@
+       name: "swimlane",
+       loader: /* @__PURE__ */ __name(async () => await import("./swimlanes-7KI25NP3.mjs"), "loader")
+     },
+-    // elkjs is ~1.6 MB of source, so it is excluded from the tiny build along
+-    // with the other large features. `getRegisteredLayoutAlgorithm` then falls
+-    // back to dagre for diagrams that ask for an ELK layout there.
+     ...true ? [
+       {
+         name: "cose-bilkent",
+         loader: /* @__PURE__ */ __name(async () => await import("./cose-bilkent-7SFLS5CW.mjs"), "loader")
+-      },
+-      ...elkLayoutLoaders()
++      }
+     ] : []
+   ]);
+ }, "registerDefaultLayoutLoaders");
+--- a/package.json
++++ b/package.json
+@@ -65,7 +65,6 @@
+     "dagre-d3-es": "7.0.14",
+     "dayjs": "^1.11.21",
+     "dompurify": "^3.4.12",
+-    "elkjs": "^0.9.3",
+     "es-toolkit": "^1.45.1",
+     "katex": "^0.18.0",
+     "khroma": "^2.1.0",

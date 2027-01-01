@@ -22,6 +22,7 @@ import {
   diagramTypes,
   refusedStatementLine,
 } from "./diagram-checks.ts";
+import { slideLayoutName } from "./layout.ts";
 import {
   deckMermaidProfile,
   releaseMermaidProfile,
@@ -38,11 +39,8 @@ const many = <T>(count: number, item: (index: number) => T) =>
 
 describe("slide kit diagram checks", () => {
   it("allow the types REQ-RC-110 builds and no other Mermaid type", () => {
-    expect(deckMermaidProfile().layout).toBe("elk");
-    expect(deckMermaidProfile({ placed: true }).layout).toBe(
-      "cartulary-placed",
-    );
-    expect(releaseMermaidProfile().layout).toBe("elk");
+    expect(deckMermaidProfile().layout).toBe(slideLayoutName);
+    expect(releaseMermaidProfile().layout).toBe(slideLayoutName);
     expect(allowedDiagramType("flowchart-v2")).toBe("flowchart");
     expect(allowedDiagramType("flowchart")).toBe("flowchart");
     expect(allowedDiagramType("sequence")).toBe("sequence");

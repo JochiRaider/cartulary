@@ -20,6 +20,7 @@ import {
   deckStateAttribute,
 } from "./deck-page-data.ts";
 import { RenderFailure } from "./failure.ts";
+import { installedModules, mermaidImports } from "./mermaid-build.ts";
 import { normalizeDeckPDF } from "./pdf.ts";
 import { openSlidevHost, type SlidevHost } from "./slidev-host.ts";
 
@@ -49,33 +50,16 @@ export type DeckRenderResult =
 const failure = (reason: string) =>
   new RenderFailure("deck_export_failed", reason);
 
-// The parts of the pinned Mermaid the page uses: the engine and the layout
-// parts the placed layout plug-in needs (slide-kit layout.ts).
-function mermaidModule(relative: string) {
-  return fileURLToPath(import.meta.resolve(`mermaid/dist/${relative}`));
-}
-
 // The one host component every page uses. It is renderer-owned code made
 // only from installed module paths; no deck content becomes code.
 function deckPageComponent() {
-  const paths = {
-    mermaid: mermaidModule("mermaid.esm.mjs"),
-    common: mermaidModule("chunks/mermaid.esm/chunk-WA6RL3DZ.mjs"),
-    dagre: mermaidModule("chunks/mermaid.esm/dagre-WMVPSHVI.mjs"),
-    page: fileURLToPath(new URL("./deck-page.ts", import.meta.url)),
-  };
+  const page = fileURLToPath(new URL("./deck-page.ts", import.meta.url));
   return `<script setup>
 import { onMounted, ref } from "vue";
-import mermaid from ${JSON.stringify(paths.mermaid)};
-import { clusterDb, createCommonLayoutRenderer, sortNodesByHierarchy } from ${JSON.stringify(paths.common)};
-import { measureDagreLayout, prepareLayoutForDagre, runDagreLayoutCore } from ${JSON.stringify(paths.dagre)};
-import { drawDeckPage } from ${JSON.stringify(paths.page)};
-const props = defineProps({ page: { type: Number, required: true } });
+import { drawDeckPage } from ${JSON.stringify(page)};
+${mermaidImports(installedModules)}const props = defineProps({ page: { type: Number, required: true } });
 const host = ref(null);
-onMounted(() => drawDeckPage(host.value, props.page, {
-  mermaid,
-  layout: { clusterDb, createCommonLayoutRenderer, sortNodesByHierarchy, measureDagreLayout, prepareLayoutForDagre, runDagreLayoutCore },
-}));
+onMounted(() => drawDeckPage(host.value, props.page, { mermaid, layout: layoutParts }));
 </script>
 <template><div ref="host" class="cartulary-deck-page" style="position: absolute; left: 0; top: 0; width: 1280px; height: 720px"></div></template>
 `;

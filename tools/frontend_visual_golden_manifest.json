@@ -820,7 +820,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-covered-table-linux.png",
-      "sha256": "6cab0e1417535d2d767b4c120720a62ea93684a22d135c17947659c36aeba2bd"
+      "sha256": "bdfaa182a5908da5b025ea20d9e56dcd61796bce1593a4aa84504ec2fdcbb904"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-deck-list-linux.png",
@@ -828,7 +828,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-diagram-drawer-linux.png",
-      "sha256": "4e67a7354aaf5d84357c887bd30715b229e9de64efe5baaff7b1687eb754f98e"
+      "sha256": "61d2c738b2859ab2ac8e0b63160ab0c27a2ddbf47089f0a78b2c69003c4a4d12"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-dimmed-copy-linux.png",
@@ -836,31 +836,31 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-drafted-map-linux.png",
-      "sha256": "91bcf9cc3c82ec526b1ab8b7a76facacc0292792b844627d1ee037d7cd0eb541"
+      "sha256": "b4b0696b98846b8e49e6840bb71192aebfd38acbf83d4b1f5b2d006e5428ee2c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-drawing-linux.png",
-      "sha256": "f45f6a4bc3de5cf9ccd49ec08ce07ece0f2b35ba5f101c0d900a1eacde4974e0"
+      "sha256": "b9daf7247bbd35f7c36042dd75d6fd45266808aa550ec63aa74208b67e95d7c8"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-image-marks-linux.png",
-      "sha256": "27f80f55702f07f2a2a4f8971cd0593e6ab339251b747a96c7a98ed189494adf"
+      "sha256": "0de0891ed3621ba561606e969a3a9367d248b35700e47819fd9ad7ada28ac30b"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-incident-panel-linux.png",
-      "sha256": "0af4605bb65ba8eb29ae7957cd1d65f7938230a479c12da57e7516050c1faefd"
+      "sha256": "871df7f55baf8f47e160fd6ee1b3d3680dff6240d190ec59d9adc5c573d1520f"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-open-deck-linux.png",
-      "sha256": "e94efa295f442f011b2ab21ae7969cb982d549f31bbc06237902aeb6bc146d7c"
+      "sha256": "33affffa9828477be06881cbf509e37669e12b2ec09adfad536ee62c76cfb0a2"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-replaced-file-linux.png",
-      "sha256": "87d0ee92a46854ddc1288a9a52320aacf56f3dc57d47d8ae1e4b8c2822f5a25b"
+      "sha256": "abeb886a810daa14a4c2eb0bd8a8f6a34b709c4ee2a1e4ef4cc14aa647442933"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-symbols-linux.png",
-      "sha256": "d09f0de0942cc5e5f7a0f552425be2021dad2f24110c28843c4fb537390936c9"
+      "sha256": "62f3357c61bda6ce1e70add3a0eeaca67158b819bdccffc57e344b40204dfa31"
     },
     {
       "path": "apps/web/e2e/visual-goldens/report-builder-table-edit-linux.png",

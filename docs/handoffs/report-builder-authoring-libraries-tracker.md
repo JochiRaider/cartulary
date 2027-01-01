@@ -9,9 +9,10 @@ workstream, WS-13, is on `main` as `ebf8431dc`, and the closing
 validation, WS-V, passed on that commit (section 12). The whole release
 check passed the same day on `8bfda7936`, `main`'s newest commit then.
 Section 8.3 lists what stands beside the order: small pieces, and what
-waits on the maintainer. Since 2026-12-31 one workstream is open again:
-WS-22 builds AL-17, which replaces ELK, whose license the maintainer does
-not admit.
+waits on the maintainer. On 2026-12-31 one workstream was added: WS-22
+builds AL-17, which replaces ELK, whose license the maintainer does not
+admit. It is built and committed on `rb-authoring-ws22-dagre`, and not
+yet on `main`.
 
 Built in the worktree `.claude/worktrees/rb-authoring-ws0` and on `main`
 since 2026-12-27, through the merge commit `0ce536b91` (section 12):
@@ -2763,6 +2764,82 @@ gap.
   - The first placement changes the engine from ELK to dagre, so it
     moves other boxes: in each of 67 flowcharts, by up to 1,909 drawing
     units. With one layout it moved none.
+- **F-145. The built layout has none of the faults of F-143 and F-144.**
+  Class: run, 2026-12-31, with the slide kit's own code in the pinned
+  Chromium: the 148 diagrams of F-143 and F-144 and 24 drafted event maps.
+
+  | Counted on the painted drawings | Arranged | One to three boxes placed by hand |
+  | --- | ---: | ---: |
+  | Diagrams | 172 | 162 |
+  | Lines | 2,427 | 2,349 |
+  | Diagrams refused | 0 | 0 |
+  | Lines behind a box that is not an end | 0 | 0 |
+  | Arrows with no visible line | 0 | 0 |
+  | Lines through a group's name | 0 | 0 |
+  | Lines through another arrow's label | 0 | 81 |
+  | Lines within 5 units of a box that is not an end | 0 | 2 |
+  | Names or labels under a box, a group or a name | 0 | 16 |
+  | Diagrams whose second drawing differs | 0 | 0 |
+
+  - The sixteen stand where the placement itself put a box or group over a
+    name or left a label no free room, which REQ-RC-115a allows. No rule
+    asks that a line keep off another arrow's label; the 81 are left.
+  - ELK drew 20 lines through a group's name in the arranged diagrams.
+  - A state diagram's notes count as boxes, so lines run around them too.
+    F-143 had not tried them.
+  - A flowchart of 40 boxes and 60 arrows draws in 221 ms, where ELK took
+    504 ms.
+- **F-146. ELK came in with Mermaid in three ways, and nothing that ships
+  holds it now.** Class: read and run, 2026-12-31. The built renderer has
+  no file with the marker that every copy of ELK carries.
+  - Mermaid names `elkjs` as a dependency. An override in
+    `pnpm-workspace.yaml` leaves it out, and the lockfile lost that one
+    package.
+  - Two of Mermaid's chunks register the ELK layouts, which makes the
+    bundler copy ELK into the application. The patch takes both out.
+  - Mermaid's package holds ELK again in its single-file builds and in
+    its ELK chunks, which the product does not load. The renderer's
+    producer removes those files from the installation by the one marker
+    that every copy carries, and fails when a file with it is left.
+  - The notices of the web client and of the renderer follow Mermaid's
+    own list of dependencies. Neither names `elkjs` now.
+- **F-147. Mermaid draws on without a word when a layout is not
+  registered.** Class: run, 2026-12-31. It falls back to its own dagre
+  layout and only logs a warning. A host that forgot the registration
+  would draw lines behind boxes and pass a test that looks for a drawing.
+  The tests of the three hosts therefore draw a flowchart that Mermaid's
+  own layout gets wrong (`sixBoxes` in the slide kit's test support).
+- **F-148. A deck PDF and a generated report draw as the builder does.**
+  Class: run and looked at, 2026-12-31, with the built renderer: a deck of
+  five slides (`full-map`, three groups, one box placed by hand, a state
+  diagram with notes, and the map of thirty events) and a generated report
+  with one flowchart. Every drawing was whole on its slide, and no line ran
+  behind a box. The line that passed the placed box hugged its side, which
+  the line step then got a rule for.
+- **F-149. A diagram of automatic height was cut at the slide's foot.**
+  Class: run, 2026-12-31. Its height followed from its column's width
+  alone, so a drawing taller than the slide ran off it. ELK's drafted map
+  of thirty events was nearly too tall already. The first form of WS-22
+  drew it taller, and the maintainer saw half of it off the slide. Every
+  diagram type was open to it: a tall flowchart, a Sankey, a fishbone.
+  - An image of automatic height is sized from its width alone too, so a
+    tall screenshot can pass the foot the same way. Read, not run, and not
+    repaired: WS-22 is about diagrams.
+- **F-150. Why plain dagre runs lines behind boxes.** Class: read and run,
+  2026-12-31, in the pinned `dagre-d3-es` and Mermaid. dagre puts boxes in
+  ranks, each label in a rank of its own between them, and gives an arrow
+  one bend in every rank it passes, beside the boxes there. Mermaid then
+  starts each line at the centre of its box and heads for the first bend,
+  which cuts through the neighbors in the same rank. dagre's own bends are
+  clear.
+  - Mermaid hands on only the direction, the two main distances and the
+    margins. dagre also takes the distance between lines, and keeps room
+    for an arrow from a box to itself, which Mermaid leads over two more
+    boxes instead.
+  - Of dagre's settings, closer boxes and lines gained most: the thirty
+    event map fits its slide at 0.48 of its size, where ELK reached 0.38.
+    The other rankings, its other way to break circles, a fixed alignment
+    and wider ranks gained nothing clear over the 172 diagrams.
 
 ## 5. Gap register
 
@@ -5440,6 +5517,39 @@ changes it.
     libraries is Q-20.
   - The maintainer added that the change also improves how diagrams are
     drawn. That is AL-17b.
+- **D-113.** One layout for every host, built on dagre's own ranks,
+  2026-12-31 (AL-17, WS-22; F-150). The maintainer judged the first form,
+  which repaired dagre's lines afterwards, and asked to "better integrate
+  the new engine and use its native features", with clean structure over
+  patches. That form was replaced.
+  - dagre arranges one level at a time: first what stands in a group, then
+    the group as one box among its neighbors, each level in the order of
+    the text. Its own handling of groups put a group where its arrows
+    pulled it and not where the text has it, which is what K-80 was about.
+    Each group keeps its own direction, also where an arrow crosses its
+    side.
+  - A line crosses each rank straight, at dagre's bend there, and turns
+    only in the free space between two ranks. So it meets no box and no
+    label, and nothing has to be repaired.
+  - The kit sets dagre's three distances in one place. The profile's two,
+    which nothing reads now, are gone. Arrows from a box to itself are
+    dagre's.
+- **D-114.** Lines are searched for only where dagre cannot know,
+  2026-12-31 (REQ-RC-115a, WS-22): around a box that the analyst placed,
+  and inside a group that an arrow enters. Every line that is clear stays
+  as dagre led it.
+  - The code is apart, in `layout-lines.ts`, with the geometry in
+    `arrow-routes.ts`. A label moves to the nearest free place.
+  - Taken out again: a pass that led lines around labels after the fact,
+    and a count of the lines beside each box. Neither changed the counts
+    of F-145 enough to keep.
+  - No box moves for a line, so REQ-RC-115's "no other" holds.
+- **D-115.** A diagram of automatic height is never higher than the slide's
+  body, 2026-12-31 (F-149). It is drawn whole and smaller, which
+  REQ-RC-114 asks for ("drawn to fit its block"). The small-text warning
+  measures what is drawn, so it takes this in. No unit is needed. Blocks
+  that share a column can still pass the foot together, as before, and no
+  notice says so (REQ-RC-142 names the only ones).
 
 ## 7. Specification units
 
@@ -8999,7 +9109,8 @@ as part of the adoption, working on improving the diagram rendering").
 Adopted the same day in both parts, on the answer "Adopt both". It is
 applied as Report Composition 2.15.0 and Reporting 2.0.3, with an
 Appendix J record, and was committed on `main` the same day, in one
-commit with this section. Not built: WS-22. The draft below stays as the record of what was offered.
+commit with this section. WS-22 built it the same day (F-145 to F-150,
+D-113 to D-115). The draft below stays as the record of what was offered.
 `After` quotes the unchanged text a new passage follows, `Now` the text a
 passage replaces, and `Proposed` the unit's own words.
 
@@ -9182,8 +9293,8 @@ Proposed:
    again. A stored report keeps its bytes.
 6. No new dependency. `dagre-d3-es` (MIT) already ships with Mermaid,
    and hand placement uses it today.
-7. Until WS-22 is built, the product is behind the text and ships
-   `elkjs`.
+7. Until WS-22 is on `main`, the product there is behind the text and
+   ships `elkjs`.
 
 #### Notes for the reader of the draft
 
@@ -9245,7 +9356,7 @@ Proposed:
 | WS-19 Package tool staging test | K-67 | None: K-67 was answered on 2026-12-28, and no unit is needed (F-101, D-76) | DONE 2026-12-28, on `main` since the fast-forward of that day: commit `c309dd686` on `rb-authoring-ws19-package-staging-test`. The fixture copy as one exported function with a reads directive, fixed staged names in place of arguments (D-77), and a case in the tool's own test that performs the copy. Proved by the row `package_readiness_contract`, three planted defects and the three smoke rows (F-102). Owner `harness.release`, outside the builder |
 | WS-20 WebSocket wrapper row in `make check` | K-65 | WS-19 committed, met 2026-12-28; no unit by the plan's reading of TH-HARNESS-REQ-066 (F-103) | DONE: built 2026-12-28 in the worktree, committed on 2026-12-29 as `a09138b64` and on `main` since that day: one word in the row's family file and the regenerated render index (D-78, F-105). Owner `platform.ws`, outside the builder |
 | WS-21 A deck's digest held by the database | F-133 | Q-18, answered 2026-12-31; no unit | DONE 2026-12-31: `830799245`, merged into `main` the same day (section 12) |
-| WS-22 One permissive layout | D-112, F-142 to F-144 | AL-17 adopted (Q-19), met 2026-12-31 | Not started. `elkjs` leaves what ships, the slide kit's layout draws every flowchart and state diagram, and its lines meet REQ-RC-115a; section 7.21 has the notes for the build |
+| WS-22 One permissive layout | D-112, F-142 to F-144 | AL-17 adopted (Q-19), met 2026-12-31 | Built and committed 2026-12-31 on `rb-authoring-ws22-dagre`, not yet on `main`. `elkjs` is in nothing that ships, the slide kit's layout draws every flowchart and state diagram in decks and generated reports, and its lines meet REQ-RC-115a (F-145 to F-150, D-113 to D-115, section 12) |
 | WS-V Closing validation | All | Every workstream above | DONE 2026-12-30 on `ebf8431dc` (section 12); `make release-check` passed later that day on `8bfda7936` |
 
 WS-4 comes before the first workstream that bundles a new package, so each
@@ -9566,9 +9677,9 @@ the maintainer's word:
 - K-72 went with WS-10. K-57 stays open after the release check, which
   asks for two static files without a browser.
 
-Next since 2026-12-31: WS-22 builds AL-17, which replaces ELK and says
-how lines run. It waits on the maintainer's word to start. Waiting on an
-answer: how far the rule on licenses reaches (Q-20).
+Next since 2026-12-31: WS-22, which builds AL-17, is committed on
+`rb-authoring-ws22-dagre` and waits on the maintainer's word to be merged.
+Waiting on an answer: how far the rule on licenses reaches (Q-20).
 
 Waiting on the maintainer, outside the steps: the review of the threat
 model for HTTP/2 (K-64);
@@ -9687,7 +9798,7 @@ AL-16 names `RC-FIX-136`.
 | K-6. The passive conversion refuses chart or icon output. | G-5 or G-6 needs a new allowance. | WS-0 items 4 and 5 found none needed: icons and pie charts are admitted, and the bar and line chart needs one keyword the adopted table already allows. |
 | K-7. The deck document change is wide. | WS-8 touches the server, contracts, fixtures and guides at once. | WS-0 item 9 counts 238 lines in 60 files; WS-8 is last so nothing else waits on it. |
 | K-8. Other sessions edit the same documents. | A unit applied by line number lands in the wrong place. | Units are applied by matching quoted text, and files are written last. |
-| K-9. The `elkjs` license needs more than a notice. | A step this plan cannot define. | Since Q-5 (2026-12-27) the notices carry its EPL-2.0 text and the address of its source. Since 2026-12-31 no legal reading is owed: `elkjs` is to go (D-112, AL-17, WS-22). Until then it ships with its notice. |
+| K-9. The `elkjs` license needs more than a notice. | A step this plan cannot define. | Since Q-5 (2026-12-27) the notices carry its EPL-2.0 text and the address of its source. Since 2026-12-31 no legal reading is owed: `elkjs` is to go (D-112, AL-17). WS-22 took it out of everything that ships (F-146); closed when that is on `main`. |
 | K-10. A Mermaid upgrade renames a chart chunk. | The frame build fails. | The build already fails closed on a missing chunk name, and since WS-5 on a missing grammar name. |
 | K-11. The fork reads or writes a PDF differently. | The server's reader refuses an export, a pinned digest moves, or an added option weakens a check. | Closed 2026-12-27: Q-6 declined the move. WS-0 item 11 found one byte of difference, the server's reader admitting the fork's output, and no pinned digest. G-11's criteria hold the options and the server's admission. |
 | K-12. The Sankey draws only with gradients. | It needs an SVG allowance or is left out. | WS-0 item 12 found three link colors that draw without one; the profile sets one. |
@@ -9758,7 +9869,7 @@ AL-16 names `RC-FIX-136`.
 | K-77. Alt+F10 was not tried on a desktop. | A window manager or another program takes the key, and an analyst in a table has no key to the text tools but Escape or the way out through the first cell. | WS-13 tries it on the analysts' desktops with its real-input try, and the ribbon's tools stay in reach of the pointer. Tried 2026-12-30: the maintainer pressed it on their own desktop and reported that it worked. Closed for that desktop; no other was tried. |
 | K-78. No test restores a deck with the plan's new content from a backup. | Recovery's browser row restores a deck of one paragraph and one marked screenshot, and its export and a new export are the same PDF. A chart, a table or a colored code block that did not come back from a backup would pass every row. | Found by WS-V, 2026-12-30, from the note that G-5 left to it. All three are parts of the one stored deck document, but none was tried. Built 2026-12-30 on the branch `rb-authoring-k78-restored-content`: the fixture's deck has a second slide with a chart, a table and colored code, and the row checks each after the restore (section 12). Closed the same day: commit `7300d7950`, on `main` by fast-forward. |
 | K-79. Four faults of diagrams that were found beside K-71 (F-135 to F-138). | An analyst who types a navy comment shape saw no label. | The first (F-135), which needs text that only typing gives, was repaired on 2026-12-31 (D-109): commit `c0881686b`, on `main` since that day. Another, the cut name of a Gantt marker (F-137), was repaired on 2026-12-30 (D-106): commit `6eceeef7a`, on `main` since 2026-12-31. The third, `timeline TD` (F-136), was repaired on 2026-12-31 (D-107): commit `18442aa0e`, on `main` since that day. The last, the names of near Gantt markers (F-138), was repaired on 2026-12-31 (D-108): commit `11ca0b75a`, on `main` since that day. |
-| K-80. ELK leaves and its better placing of groups with it (F-143). | Some grouped diagrams come out wider, and a group can stand where the analyst did not expect it. | AL-17b holds the lines. Hand placement moves a group's boxes, and after AL-17 it moves no others. Where groups stand is not repaired. |
+| K-80. ELK leaves and its better placing of groups with it (F-143). | Some grouped diagrams come out wider, and a group can stand where the analyst did not expect it. | AL-17b holds the lines. Hand placement moves a group's boxes, and after AL-17 it moves no others. Repaired in part by WS-22 (D-113): each group is arranged on its own and stands among its neighbors in the order of the text, so the group that the text names first comes first. Some grouped diagrams are still wider or taller than ELK's. |
 
 ## 11. Considered and not planned
 
@@ -12999,3 +13110,60 @@ lockfile holds 1.18.0.
   Committed on `main` the same day, at the maintainer's word ("Commit the
   adopted AL-17 text with its record and the tracker"), the four files in
   one commit with this entry. Next: WS-22.
+- **2026-12-31, WS-22 built: one permissive layout, and lines that run
+  around boxes.** At the maintainer's word ("WS-22: build the dagre
+  layout, its line rules and the removal of elkjs in the worktree").
+  Built in the worktree on `rb-authoring-ws22-dagre`, cut at `5be26fcff`,
+  and committed there the same day, at the maintainer's word, in one
+  commit with this entry. New here: F-145 to F-150 and D-113 to D-115. It
+  closes K-9 and repairs part of K-80 once it is on `main`.
+  - Built twice. The maintainer looked at the first form's drafted map,
+    saw half of it off the slide, and asked for dagre's own features and
+    for structure over patches. The second form replaced it (D-113,
+    D-115).
+  - The slide kit: `layout.ts` arranges with dagre and places,
+    `layout-lines.ts` leads the lines dagre cannot, `layout-data.ts` and
+    `arrow-routes.ts` hold what both work on. Both profiles name the
+    layout.
+  - The hosts: the builder's diagram frame, the deck export, and both
+    forms of generated flowcharts register it. The three in the renderer
+    share the new `mermaid-build.ts`.
+  - ELK: the override, the patch of two chunks and of Mermaid's own list,
+    the lockfile, and the producer's new `elk.mjs` with its test.
+  - Tests: RC-FIX-137 and RC-FIX-136 in the kit's drawing tests, six
+    layout tests, the six-box flowchart in the tests of each renderer
+    host, a tall drawing on a slide, the drafted map's foot in its browser
+    row, and the notices test, which now asserts that the web client names
+    and holds no `elkjs`.
+  - Nineteen faults planted in the final code, each caught by a test.
+  - Passed on the final code: the 82 units of `make check` that the change
+    reaches (run `20270101T022741Z-p1693286`, the renderer built anew in
+    it); the builder's 32 browser and accessibility rows, which only `make
+    ci` holds (`20270101T023210Z-p1750188` and `20270101T023210Z-p1750187`);
+    `make source-check CHECK=generated`; the types and frontend lints; the
+    scripts lint before the last edits, which touched no script; and `make
+    frontend-fallow-static`.
+  - The captures. Trigger: the adopted AL-17. An ordinary run first
+    (`20270101T023821Z-p1809505`) failed on nine goldens, all of the
+    report builder. Each was looked at beside the old one: only diagrams
+    and their thumbnails changed, by the closer boxes and the new map.
+    `make browser-e2e-visual-update` (run `20270101T024203Z-p1847511`)
+    replaced those nine, pixel for pixel as looked at, and their entries
+    in the golden manifest. Two ordinary passes followed
+    (`20270101T024457Z-p1872619` and `20270101T024748Z-p1894123`), all 279
+    captures in each. Viewport, zoom, masks, scrolling and the area of
+    each capture did not change.
+    - Files, all `report-builder-…-linux.png`: `open-deck`,
+      `diagram-drawer`, `drawing`, `incident-panel`, `image-marks`,
+      `symbols`, `drafted-map`, `covered-table`, `replaced-file`.
+    - Rows, all `module.reportcomposition.visual.…`:
+      `capture_report_builder_deck_list_open_deck_and_d_64c3e50c5b` (the
+      first five files),
+      `capture_a_slide_of_symbols_emoji_and_characters_c681862390`,
+      `builder_drafted_map`, `builder_covered_table` and
+      `builder_replaced_file`.
+    - Fixtures, all `visual.fixture.…`:
+      `report_builder_workspace_states`, `report_builder_drafted_map`,
+      `report_builder_covered_table` and `report_builder_replaced_file`.
+      The symbols capture is in no registered fixture.
+  - Not run: `make check`, `make ci` and `make release-check` as a whole.
