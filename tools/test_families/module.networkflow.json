@@ -1951,6 +1951,43 @@
       "postgres_isolation": "exclusive"
     },
     {
+      "row_id": "module.networkflow.browser_stateful.view_popovers",
+      "owner_id": "module.networkflow",
+      "family_id": "module.networkflow.browser_stateful",
+      "collaborator_ids": [
+        "harness.browser",
+        "web.networkflow"
+      ],
+      "verification_ids": [
+        "module.networkflow.verification.behavior_contract"
+      ],
+      "runner": "playwright",
+      "selector": {
+        "file": "apps/web/e2e/network-flow-drawing.spec.ts",
+        "project_id": "chromium",
+        "stage": "stateful",
+        "scenario_ids": [
+          "network_flow_browser_stateful_view_popovers"
+        ],
+        "titles": [
+          "Network Analysis opens its filter lists, its filter editor and its column choices over the view without moving anything, and Escape closes each alone"
+        ]
+      },
+      "evidence_class": "browser",
+      "runtime_profile_id": "network_flow_claimed",
+      "resource_profile_id": "browser_ordinary",
+      "claim_posture": "implementation",
+      "status": "active",
+      "fixture_capability": "browser_stack",
+      "aggregate_placement": "full",
+      "service_dependencies": [
+        "object_store",
+        "postgres"
+      ],
+      "browser_state_scope": "test_owned",
+      "postgres_isolation": "exclusive"
+    },
+    {
       "row_id": "module.networkflow.frontend_integration.verify_production_network_flow_grids_read_only_b_f662be335e",
       "owner_id": "module.networkflow",
       "family_id": "module.networkflow.frontend_integration",

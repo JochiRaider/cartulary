@@ -12,7 +12,6 @@ import { networkFlowQueryMetadata } from "../services/networkFlowContractAdapter
 import {
   Button,
   Checkbox,
-  DisclosureSummary,
   FieldGroup,
   Radio,
   Select,
@@ -22,6 +21,7 @@ import {
   NetworkFlowActionGroup,
   NetworkFlowField,
 } from "./NetworkFlowControls";
+import { NetworkFlowPopover } from "./NetworkFlowPopover";
 import {
   networkFlowColumnLabel,
   networkFlowPresentationColumns,
@@ -296,15 +296,12 @@ export function NetworkFlowAcceptedQueryControls({
           </NetworkFlowField>
         );
       })}
-      <details
-        className="network-flow-advanced network-flow-advanced--filters"
-        data-testid={networkAnalysisTestId("advanced-filters")}
+      <NetworkFlowPopover
+        control={`Advanced field filters (${draft.predicates.filter((p) => p.slot === "advanced").length})`}
+        testId={networkAnalysisTestId("advanced-filters")}
+        tone="secondary"
       >
-        <DisclosureSummary tone="secondary">
-          Advanced field filters (
-          {draft.predicates.filter((p) => p.slot === "advanced").length})
-        </DisclosureSummary>
-        <div className="network-flow-popover network-flow-advanced__editor">
+        <div className="network-flow-filter-editor">
           <Button
             tone="secondary"
             onClick={() => {
@@ -377,7 +374,7 @@ export function NetworkFlowAcceptedQueryControls({
               );
             })}
         </div>
-      </details>
+      </NetworkFlowPopover>
       <NetworkFlowActionGroup>
         <Button
           tone="primary"
@@ -412,11 +409,11 @@ function AppliedAcceptedQuery({
   readonly appliedQuery: NetworkFlowAcceptedQuery;
 }) {
   return (
-    <details className="network-flow-applied-query">
-      <DisclosureSummary>
-        Applied filters ({appliedQuery.filters.length})
-        {appliedQuery.timeWindow ? " · time window" : ""}
-      </DisclosureSummary>
+    <NetworkFlowPopover
+      control={`Applied filters (${appliedQuery.filters.length})${appliedQuery.timeWindow ? " · time window" : ""}`}
+      testId={networkAnalysisTestId("applied-filters")}
+      tone="quiet"
+    >
       {appliedQuery.filters.length === 0 ? (
         <span>No field filters.</span>
       ) : (
@@ -432,7 +429,7 @@ function AppliedAcceptedQuery({
           {appliedQuery.timeWindow.endUTC ?? "unbounded"} (end exclusive).
         </p>
       ) : null}
-    </details>
+    </NetworkFlowPopover>
   );
 }
 
@@ -893,12 +890,15 @@ export function NetworkFlowRejectedQueryControls({
                 JSON.stringify(appliedQuery.errorCodes)
             }
           />
-          <details className="network-flow-applied-query">
-            <DisclosureSummary>Applied diagnostic filters</DisclosureSummary>
+          <NetworkFlowPopover
+            control="Applied diagnostic filters"
+            testId={networkAnalysisTestId("applied-diagnostic-filters")}
+            tone="quiet"
+          >
             <p>
               {`Error codes: ${appliedQuery.errorCodes.join(", ") || "all"}; fields: ${appliedQuery.fieldKeys.join(", ") || "all"}; source rows: ${appliedQuery.sourceRowRange?.gte ?? "unbounded"} through ${appliedQuery.sourceRowRange?.lte ?? "unbounded"}.`}
             </p>
-          </details>
+          </NetworkFlowPopover>
         </>
       }
     >

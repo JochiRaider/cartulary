@@ -123,7 +123,8 @@ Q-22 and adopted GD-9 to GD-12, as Network Flow 11.6.0 and Design 0.30.0
 (sections 7.9 to 7.12). WS-24 is built and landed (section 8.24): it
 repairs G-21 and G-27, and found G-28. WS-19 and WS-20 are built and landed
 together (sections 8.25 and 8.26): they repair G-20 and G-25, and found
-G-29. WS-21 is built and landed (section 8.27): it repairs G-24.
+G-29. WS-21 is built and landed (section 8.27): it repairs G-24. WS-22 is
+built and landed (section 8.28): it repairs G-23 and G-26.
 
 Open:
 
@@ -132,9 +133,9 @@ Open:
   view as well as the Graph view.
 - The readings and choices of the merge of rows that Q-19 decided
   (section 8.18), which the maintainer may overturn.
-- G-22, G-23 and G-26, each found and not built, with a plan in
-  section 8.22. Its decisions are made and its text is adopted, so WS-22 and
-  WS-23 wait only for the maintainer's word to start.
+- WS-22's three choices (section 8.28), which the maintainer may overturn.
+- G-22, found and not built, with a plan in section 8.22. Its text is
+  adopted, so WS-23 waits only for the maintainer's word to start.
 - WS-21's choices (section 8.27), which the maintainer may overturn.
 - WS-20's two choices (section 8.26), which the maintainer may overturn.
 - G-29, found by WS-20 and in no plan: answers that the platform and other
@@ -961,7 +962,7 @@ GD-9, and landed (section 8.25).**
   the strip scrolls; and a browser row holds it.
 
 **G-23. Opened applied filters push the drawing down (found by WS-12,
-section 8.17). Not built. Planned as WS-22, under GD-11.**
+section 8.17). Built by WS-22, under GD-11, and landed (section 8.28).**
 
 - Remediation: one part for a list or an editor that a Network Analysis
   control opens over the view: anchored to its control, placed on the side
@@ -1068,7 +1069,8 @@ planning G-24). Closed: built by WS-20, which Q-22 decided, and landed
   `internal_error` is unchanged.
 
 **G-26. Opened lists do not close with Escape (found 2026-12-31 while
-planning G-23, by reading). Not built. Planned as WS-22, under GD-11.**
+planning G-23, by reading). Built by WS-22, under GD-11, and landed
+(section 8.28).**
 
 - Remediation: the part of G-23 closes its own list on Escape, before the
   controls it stands in, and returns focus to the control.
@@ -2675,7 +2677,8 @@ Proposed, as a new row, with the next free number:
 
 Drafted on 2026-12-31 for G-23 and G-26 (section 8.22). **Adopted
 2026-12-31** as Design 0.30.0, with `D-AC-122`, under the Appendix J record
-"Network Flow graph drawing GD-9, GD-10, GD-11 and GD-12". WS-22 builds it.
+"Network Flow graph drawing GD-9, GD-10, GD-11 and GD-12". WS-22 has built
+it (section 8.28).
 The `Now` quotes give Design 0.29.0, the text before adoption, and the
 `Proposed` blocks are in Design word for word. Read Design, not this
 section, for what governs.
@@ -2778,7 +2781,7 @@ free number:
 | WS-19 One judge of a graph's limits | G-20 | GD-9 | DONE: built and landed 2026-12-31 (section 8.25) |
 | WS-20 The server's error texts | G-25 | WS-19, Q-22 | DONE: built and landed 2026-12-31 (section 8.26) |
 | WS-21 Words and commands of a refusal | G-24 | GD-10 | DONE 2026-12-31 (section 8.27) |
-| WS-22 One popover part | G-23, G-26 | GD-11, WS-21 | PLANNED (section 8.22) |
+| WS-22 One popover part | G-23, G-26 | GD-11, WS-21 | DONE: built and landed 2027-01-01 (section 8.28) |
 | WS-23 The active tab in view | G-22 | GD-12, WS-21 | PLANNED (section 8.22) |
 | WS-24 The arrowhead's hit area and the loop's reach | G-21, G-27 | Q-21 for G-21; nothing for G-27 | DONE: built and landed 2026-12-31 (section 8.24) |
 | WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | PLANNED (section 8.22) |
@@ -6986,8 +6989,8 @@ workstream. No module boundary moves: the words, the popover and the head
 stay in Network Flow's folders. No generated file is edited by hand, and
 no workstream's name reaches the product.
 
-**To take it up.** WS-17 to WS-21 and WS-24 are done. Nothing in WS-22 or
-WS-23 waits on a decision. WS-22 comes next.
+**To take it up.** WS-17 to WS-22 and WS-24 are done. WS-23 comes next and
+waits on no decision. WS-V3 closes the plan.
 
 ### 8.23 WS-17 results
 
@@ -7511,6 +7514,96 @@ neither test is repaired:
   counts the observed previews as soon as the first button is found. It
   found none of three. The likely cause, read and not proven, is that React
   had not yet run the effect that observes them. Alone it passed ten of ten.
+
+### 8.28 WS-22 results
+
+At the maintainer's "Start WS-22, the four opened lists". **Status: DONE on
+2027-01-01.** Built in the worktree `nf-graph-ws1` on `341a252b0`, replayed
+onto `fe0b826d8`, and landed in the commit that adds this section, on the
+maintainer's "Do step 1, then stop: Land WS-22 on main: one commit, replayed
+onto main's tip and rechecked".
+
+**What an analyst sees.** `Applied filters`, `Applied diagnostic filters`,
+`Advanced field filters` and `Columns` open over the view, beside their own
+control, and nothing else moves: no row, no grid and no mark of a drawing. A
+list too long for the room takes the side of its control with more of it and
+scrolls inside. Escape closes the open list alone and puts focus back on its
+control. Inside opened query controls a second Escape closes those.
+
+**What is built.**
+
+- One part, `NetworkFlowPopover.tsx`: a `details` element whose summary is
+  the control, with a named surface. It has four uses and no option that
+  only one of them needs. The closed controls are drawn as before.
+- One rule places all four, in the chrome's stylesheet, by the browser's own
+  anchor positioning. The surface lies in the nearest positioned box, which
+  ends above the status strip. The three earlier ways of being placed are
+  gone, with their rules.
+- Opening moves focus into the surface, so the arrow keys, `Home` and `End`
+  scroll a list that has nothing to focus. Where a refused field opened the
+  editor, focus stays on that field.
+
+**What was taken from the workbook.** Its filter, sort and column controls
+compute a place in script and use the browser's top layer, because a grid
+around them clips. Here the positioned box is large enough, so the
+stylesheet does it alone. The rule of leaving is the same as theirs: see the
+first choice below.
+
+**Choices the maintainer may overturn.**
+
+- A press or focus that goes elsewhere closes an open list, as the
+  workbook's popovers do. GD-11 does not say so. Before, a list stayed open
+  until its control was pressed again. This also makes sure that an open list
+  always has focus and so gets its own Escape.
+- The filter editor is placed by its own control and is at most 50rem wide.
+  Before, it stood in the middle, and took the whole width at 1,024 px and
+  below. The golden
+  `network-flow-analysis-narrow-query-controls` shows that editor open and
+  was replaced. It differs from the old one in nothing else. The goldens of
+  the closed row are unchanged.
+- The column list is no longer held to 20rem. It uses the room there is, as
+  the other three do.
+
+**Tests.** `D-AC-122` is held by a new browser row,
+`module.networkflow.browser_stateful.view_popovers`. At the six window sizes,
+in the Graph view, Rows, Rejected and the contributor drawer, it opens each
+list that the view has, compares the box of every element outside it with
+the one before, scrolls to the last entry, and presses Escape once or twice.
+The drawer of a saved graph has no grid and so no column list. It passes ten
+repeats of ten. In the first ten it failed four times, for a fault of its own:
+it counted the drawn vertices while an open list covered one of them. It now
+makes the list see-through for that one picture.
+
+Three new unit tests hold focus and Escape. The eleven faults planted under
+the unit tests are all caught, and so are seven planted in
+the page. They lay a list out in the flow, drop the scrolling, the
+placement above the control, the scope of the anchor or the box above the
+status strip, and let Escape close two layers.
+
+Two tests that were there have changed. The accessibility row opens the
+filter editor again after it presses `Query controls`, which now closes it.
+The stylesheet's unit test allows one focus rule, the surface's.
+
+**Checks.** Static: `make lint` with `CHECK=types`, `frontend`,
+`frontend-boundary` and `scripts`, `make source-check` with
+`CHECK=generated`, `catalog` and `schema`, `make frontend-fallow-static` and
+`make lint-markdown`. `make test-slice AFFECTED=check`: 688 rows. By name:
+the 55 browser rows of this module, its two visual rows among them, and
+five browser rows of Extensions, Imports and Workbook that use Network Flow.
+The whole visual suite ran once, to replace the golden, and matched in all
+else. All pass. Not run: the whole `make check`, the measurements, and the
+other rows that only `ci` runs for other areas. WS-V3 has them.
+
+**The landing.** `main` had gained seven commits. The files they share with
+WS-22 are two generated ones, which were built again. The last of the seven
+changes the shared grid that the column choices open over, and came while
+the checks above ran again on `6f5b33af6`, where they passed. So they ran
+once more on `fe0b826d8` and pass. In that round the harness's OpenTelemetry
+check (`harness.otel_conformance`) failed once: a second run in the same
+worktree replaced `apps/web/dist` while the check read it, as the two runs'
+events show. The affected set was run again alone, and passes with that
+check. Not repeated: the ten repeats, the planted faults and the whole visual
+suite.
 
 ## 9. Risks
 
@@ -8151,3 +8244,9 @@ neither test is repaired:
   offers `Retry graph` only where it can help, and gives an earlier graph
   back after a refusal (G-24). Check: section 8.27. Next: WS-22, on the
   maintainer's word.
+- **2027-01-01. WS-22 built and landed (section 8.28).** On the
+  maintainer's "Start WS-22, the four opened lists" and "Do step 1, then
+  stop". One part opens the four lists of Network
+  Analysis over the view, placed by one rule from their own control, and
+  Escape closes each alone (G-23, G-26). Check: section 8.28. Next: WS-23,
+  on the maintainer's word.

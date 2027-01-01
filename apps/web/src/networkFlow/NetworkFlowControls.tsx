@@ -84,8 +84,8 @@ function joinClassNames(
  * A query band closed to its first row (Design §13.1). The band then also
  * covers the work-area row, without taking pointer input there, and its
  * opened fields are placed in that row over the work area, scrolling inside
- * it. Nothing here is positioned, so the filter editor keeps the workspace
- * body as the box it is placed in.
+ * it. Nothing here is positioned, so a popover in the band keeps the
+ * workspace body as the box it is placed in.
  */
 function closedQueryBandRules(band: string): string {
   return `
@@ -246,31 +246,63 @@ export const networkFlowChromeCssText = `
   gap: ${cssToken("--ct-spacing-xs")};
 }
 
-.${networkFlowChromeRootClassName} .network-flow-advanced {
+/* What a control opens over the view (Design §12.6 and §13.1): one rule for
+   every list and editor, placed from its own control in the nearest
+   positioned box. Those boxes end where the status strip starts: no rule here
+   knows the strip. It opens under its control at its own height. When that
+   does not fit, it takes the side of the control with more room and scrolls
+   inside. */
+.${networkFlowChromeRootClassName} .network-flow-popover-host {
+  anchor-scope: --network-flow-popover-control;
   min-inline-size: 0;
 }
 
-/* The filter editor is placed from its summary, in the workspace body, which
-   ends where the status strip starts: no rule here knows the strip. It opens
-   under the summary at its own height. When that does not fit, it takes the
-   side of the summary with more room and scrolls inside. */
-.${networkFlowChromeRootClassName} .network-flow-advanced--filters > summary {
-  anchor-name: --network-flow-filter-summary;
+.${networkFlowChromeRootClassName} .network-flow-popover-host > summary {
+  anchor-name: --network-flow-popover-control;
 }
 
-.${networkFlowChromeRootClassName} .network-flow-popover.network-flow-advanced__editor {
+.${networkFlowChromeRootClassName} .network-flow-popover {
   position: absolute;
-  position-anchor: --network-flow-filter-summary;
+  position-anchor: --network-flow-popover-control;
   position-area: block-end span-all;
-  position-try-fallbacks: --network-flow-filter-editor-under, --network-flow-filter-editor-over;
+  position-try-fallbacks: --network-flow-popover-under, --network-flow-popover-over;
   position-try-order: most-block-size;
-  inset-inline: max(${cssToken("--ct-spacing-lg")}, calc((100% - 50rem) / 2));
-  justify-self: stretch;
-  margin-block: ${cssToken("--ct-spacing-xs")};
+  z-index: 5;
   box-sizing: border-box;
-  max-inline-size: none;
-  max-block-size: 34rem;
-  z-index: 4;
+  inline-size: max-content;
+  max-inline-size: min(50rem, calc(100% - 2 * ${cssToken("--ct-spacing-sm")}));
+  margin: ${cssToken("--ct-spacing-xs")} ${cssToken("--ct-spacing-sm")};
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: ${cssToken("--ct-border-strong")};
+  border-radius: ${cssToken("--ct-rounded-md")};
+  padding: ${cssToken("--ct-spacing-md")};
+  background: ${cssToken("--ct-colors-surface-2")};
+  color: ${cssToken("--ct-colors-ink")};
+  box-shadow: ${cssToken("--ct-elevation-popover")};
+}
+
+/* The surface takes focus when it opens, and is no control of the layer. */
+.${networkFlowChromeRootClassName} .network-flow-popover:focus-visible {
+  outline: ${cssToken("--ct-component-focus-ring-border")};
+  outline-offset: calc(-1 * ${cssToken("--ct-component-focus-ring-offset")});
+}
+
+/* The two placements a popover falls back to: the room on one side of its
+   control, with what does not fit scrolling inside. */
+@position-try --network-flow-popover-under {
+  position-area: block-end span-all;
+  max-block-size: calc(100% - 2 * ${cssToken("--ct-spacing-xs")});
+}
+
+@position-try --network-flow-popover-over {
+  position-area: block-start span-all;
+  max-block-size: calc(100% - 2 * ${cssToken("--ct-spacing-xs")});
+}
+
+.${networkFlowChromeRootClassName} .network-flow-filter-editor {
+  inline-size: 48rem;
+  max-inline-size: 100%;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   align-items: end;
@@ -356,8 +388,7 @@ export const networkFlowChromeCssText = `
   gap: ${cssToken("--ct-spacing-xs")};
 }
 .${networkFlowChromeRootClassName} .network-flow-query-feedback,
-.${networkFlowChromeRootClassName} .network-flow-graph-query-controls,
-.${networkFlowChromeRootClassName} .network-flow-applied-query {
+.${networkFlowChromeRootClassName} .network-flow-graph-query-controls {
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
 }
@@ -382,35 +413,11 @@ export const networkFlowChromeCssText = `
   align-items: center;
 }
 
-/* The two placements the editor falls back to: the room on one side of its
-   summary, with what does not fit scrolling inside. */
-@position-try --network-flow-filter-editor-under {
-  position-area: block-end span-all;
-  max-block-size: min(34rem, calc(100% - 2 * ${cssToken("--ct-spacing-xs")}));
-}
-
-@position-try --network-flow-filter-editor-over {
-  position-area: block-start span-all;
-  max-block-size: min(34rem, calc(100% - 2 * ${cssToken("--ct-spacing-xs")}));
-}
-
-.${networkFlowChromeRootClassName} .network-flow-advanced__editor > fieldset {
+.${networkFlowChromeRootClassName} .network-flow-filter-editor > fieldset {
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
   border-block-start: ${cssToken("--ct-border-hairline")};
   padding-block: ${cssToken("--ct-spacing-sm")};
-}
-
-.${networkFlowChromeRootClassName} .network-flow-popover {
-  max-inline-size: min(50rem, calc(100vw - 2 * ${cssToken("--ct-spacing-lg")}));
-  max-block-size: min(34rem, calc(100vh - 2 * ${cssToken("--ct-spacing-lg")}));
-  overflow: auto;
-  border: ${cssToken("--ct-border-strong")};
-  border-radius: ${cssToken("--ct-rounded-md")};
-  padding: ${cssToken("--ct-spacing-md")};
-  background: ${cssToken("--ct-colors-surface-2")};
-  color: ${cssToken("--ct-colors-ink")};
-  box-shadow: ${cssToken("--ct-elevation-popover")};
 }
 
 .${networkFlowChromeRootClassName} .network-flow-dialog-backdrop {
@@ -545,10 +552,6 @@ ${closedQueryBandRules(
     flex: 1 1 12rem;
   }
 
-  .${networkFlowChromeRootClassName} .network-flow-popover.network-flow-advanced__editor {
-    inset-inline: ${cssToken("--ct-spacing-lg")};
-  }
-
   .${networkFlowChromeRootClassName} .network-flow-mapping-row {
     grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.8fr);
   }
@@ -571,10 +574,6 @@ ${closedQueryBandRules(
 
   .${networkFlowChromeRootClassName} .network-flow-mapping-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .${networkFlowChromeRootClassName} .network-flow-popover.network-flow-advanced__editor {
-    inset-inline: ${cssToken("--ct-spacing-sm")};
   }
 }
 `;

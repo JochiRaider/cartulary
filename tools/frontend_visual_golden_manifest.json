@@ -716,7 +716,7 @@
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-narrow-query-controls-linux.png",
-      "sha256": "cea0f28c35c7e8b5b413485eb6e4103883c40e6c30688c09cfdcbc8f4f3c995c"
+      "sha256": "1c67c2606098419ce68739a8ba4f5d2de63608df7cc338b050cc9d7a0ca4954c"
     },
     {
       "path": "apps/web/e2e/visual-goldens/network-flow-analysis-rejected-diagnostics-linux.png",

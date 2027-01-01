@@ -24,6 +24,8 @@ export type NetworkAnalysisSelector =
   | "delete-trigger"
   | "filters"
   | "advanced-filters"
+  | "applied-filters"
+  | "applied-diagnostic-filters"
   | "graph-panel"
   | "graph-live-region"
   | "graph-presentation-drawing"

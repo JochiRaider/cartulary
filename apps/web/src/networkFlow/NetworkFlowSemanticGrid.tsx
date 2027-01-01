@@ -34,12 +34,9 @@ import type {
   NetworkFlowSort,
   NetworkFlowTable,
 } from "../services/networkFlowContractAdapter";
-import {
-  Button,
-  Checkbox,
-  DisclosureSummary,
-} from "../shared/controls/controls";
+import { Button, Checkbox } from "../shared/controls/controls";
 import { useWorkbookSecondaryPanel } from "../shared/WorkbookRecoveryBoundary";
+import { NetworkFlowPopover } from "./NetworkFlowPopover";
 import type { NetworkFlowPageFeedback } from "./NetworkFlowQueryPagination";
 import {
   isNetworkFlowProtectedStateLoss,
@@ -854,13 +851,12 @@ function GridToolbar({
   return (
     <div style={layoutToolbarStyle}>
       <div style={toolbarActionsStyle}>{actions}</div>
-      <details
-        className="network-flow-advanced"
-        data-testid={networkAnalysisTestId("column-menu")}
-        style={columnMenuAnchorStyle}
+      <NetworkFlowPopover
+        control="Columns"
+        testId={networkAnalysisTestId("column-menu")}
+        tone="secondary"
       >
-        <DisclosureSummary tone="secondary">Columns</DisclosureSummary>
-        <div className="network-flow-popover" style={columnMenuStyle}>
+        <div style={columnChoicesStyle}>
           {control.allColumns.map((column) => {
             const checked = control.visibleFieldKeys.has(column.field_key);
             const visibleIndex = control.orderedVisibleFieldKeys.indexOf(
@@ -944,7 +940,7 @@ function GridToolbar({
             );
           })}
         </div>
-      </details>
+      </NetworkFlowPopover>
       <Button
         tone="secondary"
         data-testid={networkAnalysisTestId("layout-reset")}
@@ -1179,25 +1175,11 @@ const toolbarActionsStyle = {
   minInlineSize: 0,
 } satisfies CSSProperties;
 
-// The menu is placed from its own disclosure.
-const columnMenuAnchorStyle = {
-  position: "relative",
-} satisfies CSSProperties;
-
-const columnMenuStyle = {
-  background: "var(--ct-colors-surface-1)",
-  border: "var(--ct-border-hairline)",
-  boxShadow: "var(--ct-elevation-popover)",
+const columnChoicesStyle = {
   display: "grid",
   gap: "var(--ct-spacing-xs)",
-  insetInlineEnd: 0,
-  maxBlockSize: "20rem",
-  maxInlineSize: "calc(100vw - 2 * var(--ct-spacing-sm))",
-  minInlineSize: "min(28rem, calc(100vw - 2 * var(--ct-spacing-sm)))",
-  overflow: "auto",
-  padding: "var(--ct-spacing-sm)",
-  position: "absolute",
-  zIndex: 5,
+  inlineSize: "26rem",
+  maxInlineSize: "100%",
 } satisfies CSSProperties;
 
 const columnToggleStyle = {

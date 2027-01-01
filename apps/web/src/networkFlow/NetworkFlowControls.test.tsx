@@ -49,9 +49,14 @@ describe("Network Flow control presentation seam", () => {
       networkFlowChromeCssText,
     );
     // The control layer paints a field in every state and draws its focus
-    // indicator: this stylesheet names no field of its own.
+    // indicator: this stylesheet names no field of its own. The one element
+    // whose focus it draws is a popover's surface, which is no control.
     expect(networkFlowChromeCssText).not.toMatch(
-      /network-flow-(?:control|input|select|choice)\b|:focus-visible|:-webkit-autofill/u,
+      /network-flow-(?:control|input|select|choice)\b|(?<!\.network-flow-popover):focus-visible|:-webkit-autofill/u,
+    );
+    // One rule places every popover, from its own control (Design §13.1).
+    expect(networkFlowChromeCssText.match(/position-anchor:/gu)).toHaveLength(
+      1,
     );
     expect(networkFlowChromeCssText).toContain(".network-flow-dialog");
     expect(networkFlowChromeCssText).toContain("@media (max-width: 768px)");

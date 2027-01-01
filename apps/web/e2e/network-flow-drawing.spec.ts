@@ -2,11 +2,13 @@ import { Buffer } from "node:buffer";
 import { networkFlowDecoders } from "@cartulary/protocol-ts/network-flow";
 import {
   cartularyDesignTokenVars,
+  dataTestIdSelector,
   networkAnalysisEdgeTestId,
   networkAnalysisSavedGraphEdgeTestId,
   networkAnalysisSavedGraphVertexTestId,
   networkAnalysisTestId,
   networkAnalysisVertexTestId,
+  workbookShellSlotTestId,
 } from "@cartulary/ui-contracts";
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -2823,6 +2825,182 @@ test("Network Analysis keeps the Graph view and the saved result viewer inside t
       .filter({ has: page.getByRole("button", { name: "Resume updates" }) }),
   ).toBeVisible();
   await room("saved");
+});
+
+test("Network Analysis opens its filter lists, its filter editor and its column choices over the view without moving anything, and Escape closes each alone", async ({
+  page,
+}) => {
+  await openGraph(page, "GNDRAWLISTS", chain);
+  const workspace = page.getByTestId(networkAnalysisTestId("workspace"));
+  const command = workspace.getByRole("button", {
+    name: "Query controls",
+    exact: true,
+  });
+  const editor = page.getByTestId(networkAnalysisTestId("advanced-filters"));
+  // Ten filters that every flow passes, so the lists are longer than the
+  // smallest windows have room for.
+  await openGraphQueryControls(page);
+  await editor.locator("summary").click();
+  for (let bytes = 0; bytes < 10; bytes += 1) {
+    await editor.getByRole("button", { name: "Add filter" }).click();
+    await editor
+      .getByLabel("Field", { exact: true })
+      .selectOption("network_flow.bytes_count");
+    await editor.getByLabel("Operator", { exact: true }).selectOption("range");
+    await editor.getByLabel("At least (inclusive)").fill(String(bytes));
+  }
+  const queried = page.waitForResponse((r) => graphRoute.test(r.url()));
+  await page.getByTestId(networkAnalysisTestId("accepted-query-apply")).click();
+  expect((await queried).status()).toBe(200);
+  const marks = await settledMarks(page, 4);
+
+  const holds = async (
+    list:
+      | "advanced-filters"
+      | "applied-filters"
+      | "applied-diagnostic-filters"
+      | "column-menu",
+    controlsClosed: "at every size" | "at small sizes" | null = null,
+  ) => {
+    const host = page.getByTestId(networkAnalysisTestId(list));
+    const control = host.locator("summary");
+    const surface = host.locator("section");
+    // The box of everything in the workspace but the popover and its content.
+    const boxes = () =>
+      surface.evaluate(
+        (popover, workspaceSelector) => {
+          const root = popover.closest(workspaceSelector);
+          if (root === null) throw new Error("The popover has no workspace");
+          return [root, ...root.querySelectorAll("*")]
+            .filter((element) => !popover.contains(element))
+            .map((element) => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              return `${element.tagName} ${x} ${y} ${width} ${height}`;
+            });
+        },
+        dataTestIdSelector(networkAnalysisTestId("workspace")),
+      );
+    for (const [width, height] of supportedSizes) {
+      await viewportSettlesAt(page, { width, height });
+      const at = `${list} at ${width}x${height}`;
+      // The list is in the query controls, and those are closed to a row.
+      const byCommand =
+        controlsClosed === "at every size" ||
+        (controlsClosed === "at small sizes" && (width < 1024 || height < 720));
+      if (byCommand) await command.click();
+      else if (controlsClosed !== null) await expect(command, at).toBeHidden();
+      const before = await boxes();
+      await control.click();
+      await expect(surface, at).toBeFocused();
+      expect(await boxes(), `${at} moves nothing`).toEqual(before);
+      // End is a key of the focused surface, which scrolls by it.
+      await page.keyboard.press("End");
+      await expect
+        .poll(
+          () =>
+            surface.evaluate(
+              (popover, stripSelector) => {
+                const box = popover.getBoundingClientRect();
+                const opener = popover.parentElement
+                  ?.querySelector("summary")
+                  ?.getBoundingClientRect();
+                const area = (
+                  popover as HTMLElement
+                ).offsetParent?.getBoundingClientRect();
+                const strip = document
+                  .querySelector(stripSelector)
+                  ?.getBoundingClientRect();
+                const last = [...popover.querySelectorAll("*")]
+                  .filter((element) => element.childElementCount === 0)
+                  .at(-1)
+                  ?.getBoundingClientRect();
+                if (!opener || !area || !strip || !last)
+                  throw new Error("A part of the popover has no box");
+                const under = box.top >= opener.bottom;
+                const scrolls = popover.scrollHeight > popover.clientHeight + 1;
+                return {
+                  besideItsControl: under || box.bottom <= opener.top,
+                  insideItsArea:
+                    box.top >= area.top &&
+                    box.left >= area.left &&
+                    box.right <= area.right &&
+                    box.bottom <= Math.min(area.bottom, strip.top),
+                  lastEntryShown:
+                    last.top >= box.top &&
+                    last.bottom <= box.bottom &&
+                    popover.contains(
+                      document.elementFromPoint(
+                        last.left + last.width / 2,
+                        last.top + last.height / 2,
+                      ),
+                    ),
+                  nothingCutAcross: popover.scrollWidth <= popover.clientWidth,
+                  sideWithMoreRoom:
+                    !scrolls ||
+                    under ===
+                      area.bottom - opener.bottom >= opener.top - area.top,
+                };
+              },
+              dataTestIdSelector(workbookShellSlotTestId("status-strip")),
+            ),
+          { message: at },
+        )
+        .toEqual({
+          besideItsControl: true,
+          insideItsArea: true,
+          lastEntryShown: true,
+          nothingCutAcross: true,
+          sideWithMoreRoom: true,
+        });
+      await page.keyboard.press("Escape");
+      await expect(host, at).not.toHaveAttribute("open");
+      await expect(control, at).toBeFocused();
+      if (!byCommand) continue;
+      await expect(command, at).toHaveAttribute("aria-expanded", "true");
+      await page.keyboard.press("Escape");
+      await expect(command, at).toHaveAttribute("aria-expanded", "false");
+      await expect(command, at).toBeFocused();
+    }
+    await viewportSettlesAt(page, drawingSize);
+  };
+  await holds("applied-filters");
+  await holds("advanced-filters", "at every size");
+  // The marks lie still under an open list, and a press on them closes it.
+  const applied = page.getByTestId(networkAnalysisTestId("applied-filters"));
+  await settledMarks(page, 4);
+  await applied.locator("summary").click();
+  await expect(applied).toHaveAttribute("open");
+  // Seen through, the open list hides no mark from the capture.
+  const seeThrough = (opacity: string) =>
+    applied.locator("section").evaluate((list, value) => {
+      (list as HTMLElement).style.opacity = value;
+    }, opacity);
+  await seeThrough("0");
+  expect(await settledMarks(page, 4)).toEqual(marks);
+  await seeThrough("");
+  await expect(applied).toHaveAttribute("open");
+  await pressDrawingAt(page, { x: 4, y: 4 });
+  await expect(applied).not.toHaveAttribute("open");
+
+  // The grid in the contributor drawer has column choices too.
+  const drawer = page.getByTestId(networkAnalysisTestId("contributor-drawer"));
+  const [mark] = (await settledMarks(page, 4)).vertices;
+  if (!mark) throw new Error("No vertex is drawn");
+  await pressDrawing(page, mark);
+  await expect(drawer).toBeVisible();
+  await holds("column-menu");
+  await expect(drawer).toBeVisible();
+
+  await page.getByTestId(networkAnalysisTestId("mode-rows")).click();
+  await expect(
+    page.getByTestId(networkAnalysisTestId("accepted-grid")),
+  ).toBeVisible();
+  await holds("applied-filters");
+  await holds("advanced-filters", "at small sizes");
+  await holds("column-menu");
+  await page.getByTestId(networkAnalysisTestId("mode-rejected")).click();
+  await holds("applied-diagnostic-filters");
+  await holds("column-menu");
 });
 
 test("Network Analysis keeps a saved graph's drawing inside the work area, with its recovery command whole, while the updates of its build are paused", async ({

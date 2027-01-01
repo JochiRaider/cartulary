@@ -222,6 +222,8 @@
         "apps/web/src/networkFlow/NetworkFlowImportSurface.tsx",
         "apps/web/src/networkFlow/NetworkFlowIndicatorLinkController.ts",
         "apps/web/src/networkFlow/NetworkFlowMappingPanel.tsx",
+        "apps/web/src/networkFlow/NetworkFlowPopover.test.tsx",
+        "apps/web/src/networkFlow/NetworkFlowPopover.tsx",
         "apps/web/src/networkFlow/NetworkFlowQueryControls.test.tsx",
         "apps/web/src/networkFlow/NetworkFlowQueryControls.tsx",
         "apps/web/src/networkFlow/NetworkFlowQueryPagination.test.tsx",

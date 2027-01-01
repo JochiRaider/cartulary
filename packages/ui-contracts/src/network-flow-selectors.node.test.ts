@@ -24,6 +24,8 @@ const networkAnalysisSelectors = [
   "accepted-query-apply",
   "accepted-query-clear",
   "advanced-filters",
+  "applied-filters",
+  "applied-diagnostic-filters",
   "column-menu",
   "contributor-close",
   "contributor-grid",

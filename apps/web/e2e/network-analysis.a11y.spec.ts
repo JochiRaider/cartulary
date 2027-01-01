@@ -510,12 +510,13 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
   await page
     .getByLabel("Endpoint IP value")
     .fill(`2001:db8:${"longsegment".repeat(12)}`);
-  await page
-    .getByTestId(networkAnalysisTestId("advanced-filters"))
-    .locator("summary")
-    .click();
+  const filterEditor = page.getByTestId(
+    networkAnalysisTestId("advanced-filters"),
+  );
+  await filterEditor.locator("summary").click();
   // At compact width the query controls are closed to one row. Their command
-  // opens them over the work area, where the filter editor is still open.
+  // opens them over the work area, and takes focus, which closes the filter
+  // editor.
   const queryCommand = page.getByRole("button", {
     name: "Query controls",
     exact: true,
@@ -532,7 +533,10 @@ test("a11y.network-analysis.row-01 Verify claimed Network Analysis incident head
       await expectVisibleFocus(queryCommand);
       await queryCommand.press("Enter");
       await expect(queryCommand).toHaveAttribute("aria-expanded", "true");
+      await expect(filterEditor).not.toHaveAttribute("open");
+      await filterEditor.locator("summary").click();
     }
+    await expect(filterEditor).toHaveAttribute("open");
     await expectNetworkAnalysisChromeGeometry(page);
   }
   await viewportSettlesAt(page, { width: 1440, height: 900 });
