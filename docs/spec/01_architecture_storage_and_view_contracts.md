@@ -4316,6 +4316,10 @@ All non-success JSON responses MUST use a common error envelope with:
 - `error.retryable` as an explicit retry hint,
 - optional `error.details` for route-specific validation or state details.
 
+`error.message` MUST be text for a reader. It MUST NOT be the error code, a
+reason token or another identifier of this contract, and a client MUST NOT
+branch on its contents. The paragraph below states the one exception.
+
 For `error.code='internal_error'`, the shared HTTP boundary MUST emit HTTP and
 envelope status `500`, message `internal_error`, `retryable=false`, an empty
 details object and no conflict payload. The server-generated request correlation
@@ -4323,7 +4327,7 @@ identifier remains available. Caller-supplied causes, messages, details and
 conflicts MUST NOT escape this boundary. Internal causes MUST NOT be copied into
 public diagnostics or newly logged as a substitute for the removed response text.
 Profiles: base
-Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483
+Verified by: AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483, AC-723
 
 **REQ-01-230**
 Same-field conflicts MUST use this same error family with `error.code = same_field_conflict` and the additional conflict object defined by Core 03 §3.3.4.
@@ -4471,7 +4475,7 @@ Verified by: AC-126, AC-128, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-
 | `invalid_auth_request` | `400` | `false` | A local-account login request is malformed, omits a required member, includes an unknown or forbidden member, supplies `null` where forbidden, uses an unsupported `second_factor.kind`, or carries an invalid TOTP assertion shape. |  |  |  |
 | `invalid_enterprise_auth_request` | `400` | `false` | An enterprise-auth discovery or initiation request is malformed, omits a required member, includes an unknown or forbidden member, supplies `null` where forbidden, or uses a `return_to` value not allowed by the current profile. |  |  |  |
 | `extension_profile_not_claimed` | `404` | `false` | The request path matches a reserved extension route family for a profile the deployment does not currently claim. `error.details` MUST include `profile_id` and `route_family`. |  |  |  |
-| `internal_error` | `500` | `false` | An internal failure could not complete the request; the shared boundary emits only the fixed safe envelope in REQ-01-229. | REQ-01-229 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483 |
+| `internal_error` | `500` | `false` | An internal failure could not complete the request; the shared boundary emits only the fixed safe envelope in REQ-01-229. | REQ-01-229 | base | AC-126, AC-203..AC-208, AC-211, AC-213..AC-214, AC-218..AC-219, AC-388..AC-391, AC-478..AC-479, AC-483, AC-723 |
 | `service_unavailable` | `503` | `true` | The process is not admitting work: startup publication has not opened admission, lease ownership is uncertain, an operator stop request started ordinary shutdown, the process is in a fatal state, a cross-owner transaction timed out with its commit proven absent, or an Incident Portability participant exceeded its deadline. `error.details.reason_code` MUST use the `service_unavailable` registry in §3.3.6.2. Every operation declares it (REQ-01-702). | REQ-01-702 | base | AC-608, AC-611, AC-618 |
 | `transaction_conflict` | `409` | `true` | A cross-owner extension transaction aborted on a deadlock or serialization failure with its commit proven absent (Extensions EXT-REQ-219). `error.details.reason_code` MUST use the `transaction_conflict` registry in §3.3.6.2. A caller retries only under the operation's idempotency contract. | REQ-01-702 | base | AC-608, AC-611, AC-618 |
 | `route_not_found` | `404` | `false` | The request path, under `/api` or under `/ws/v1/` (REQ-01-708 step 1), matches no public operation or socket route. Raised before route resolution; it belongs to no operation. `error.details` is empty. | REQ-01-707, REQ-01-708 | base | AC-131, AC-614, AC-617 |
@@ -5543,12 +5547,12 @@ receipt does not establish current job availability; clients MUST use a current
 job read before an explicit result action. This does not change the initiating
 route's response status or its route-owned idempotency comparison.
 Profiles: base
-Verified by: AC-046, AC-129, AC-257
+Verified by: AC-046, AC-129, AC-257, AC-723
 
 **REQ-01-249**
 `GET /api/v1/jobs/{job_id}` MUST return the canonical job resource defined in §3.3.9.1. `POST /api/v1/jobs/{job_id}/cancel` MUST accept only a JSON object with required `client_txn_id` and optional `reason`, with omitted `reason` and explicit JSON `null` for `reason` comparing equal for normalized request comparison. Cancel idempotency MUST be keyed by `(actor_user_id, job_id, client_txn_id)`. If the same authenticated actor replays the same normalized cancel request with the same key, the server MUST return `200 OK` with the current authoritative job resource and MUST create no second cancel transition. A fresh cancel request against an already-cancel-requested, terminal, or otherwise non-cancelable job MUST fail with `409` and `error.code = job_cancel_rejected` plus the exact `reason_code` defined in §3.3.9.1.
 Profiles: base
-Verified by: AC-046, AC-129, AC-257..AC-261
+Verified by: AC-046, AC-129, AC-257..AC-261, AC-723
 
 ##### 3.3.9.1 Job resource contract
 
@@ -5580,6 +5584,7 @@ replacement; Core terminal-receipt behavior remains as declared by its route.
 - For `incident`, `import_session`, `snapshot`, `release`, `composition_export`, `incident_bundle`, `network_flow_table`, `network_flow_graph_view`, and `outbound_message`, `resource_refs[].id` MUST equal the existing public identifier for that resource kind. For `reference_pack_version`, `route` is required and `id` MUST equal the exact canonical `route` string.
 - Although `route` remains optional in the abstract job shell for forward compatibility, every current-profile `resource_ref` emitted by the route families in §17 MUST include `route`. If more than one current-profile ref is emitted, ordering MUST be deterministic. For `reference_packs_refreshed`, emitted refs MUST sort by `route asc`. Clients MUST ignore unknown future `kind` values rather than fail job rendering, even though current-profile servers are closed to the allowlist above.
 - `error_summary` MUST be compact and generic: `{ code, message, retryable, details? }`, where `details` is an optional JSON object. The common job resource MUST NOT carry job-family-specific deep result payloads.
+- `error_summary.message` is operator-visible text. It MUST NOT be the `error_summary.code`, a reason token or another identifier of this contract, and a client MUST NOT branch on its contents.
 - `POST /api/v1/jobs/{job_id}/cancel` MUST require a JSON object containing required `client_txn_id` and optional `reason`. For idempotency comparison, omitted `reason` and explicit JSON `null` for `reason` compare equal. A cancel request body that is not a JSON object, omits required `client_txn_id`, or includes unknown top-level members MUST fail with `400` and `error.code = invalid_mutation_payload`.
 - Cancel idempotency is keyed by `(actor_user_id, job_id, client_txn_id)`. If the same authenticated actor replays the same normalized cancel request with the same key, the server MUST return `200 OK` with the current authoritative job resource and MUST create no second cancel transition.
 - A newly accepted cancel request MUST set `cancelable = false` immediately and MUST transition the job through `cancel_requested` before any later `canceled`, `failed`, or `succeeded` terminal state is observed. A conformant server MAY return a terminal state on the successful cancel response when the cancel lost a race to an already committed safe-stop boundary, but it MUST NOT create a second public transition.

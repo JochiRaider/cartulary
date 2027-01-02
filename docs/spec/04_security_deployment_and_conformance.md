@@ -3487,6 +3487,13 @@ These criteria provide direct runtime-family verification for substantive base-p
   the process admits no work (`503`). `GET /` and a static file carry
   neither directive.
   - Claim: `base`
+- **AC-723**: For each code with which an answer to a request or a job can
+  fail, `error.message` of the answer and `error_summary.message` of the
+  job are text for a reader, and neither is the code, a reason token or
+  another identifier of this contract. The one exception is an answer with
+  `internal_error`, whose message is fixed. A job that fails with
+  `internal_error` carries a text.
+  - Claim: `base`
 - **AC-704**: An application listener's handshake selects `h2` for a
   client that offers `h2` and `http/1.1`, and the listener answers that
   client over HTTP/2. A client that offers `http/1.1` alone, or no

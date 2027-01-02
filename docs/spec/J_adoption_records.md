@@ -7850,6 +7850,32 @@ no contract, stored value, route or error code changes. No requirement,
 criterion, trailer or Appendix F row changes. The documentation lint counts
 1659 requirements, 727 criteria and 11742 pairs, as before, with no finding.
 
+The text of an error was adopted on 2027-01-01. The maintainer's answer "Adopt
+GD-13 (Recommended)", given to the question "Adopt GD-13 into the Core?" with
+the whole text shown, adopts unit GD-13 of the [Network Flow graph drawing
+tracker](../handoffs/network-flow-graph-drawing-tracker.md), in its §7.13. The
+answer "Server and workbook (Recommended)" to its question Q-23 sets how far
+the repair goes, and adopts no text.
+
+REQ-01-229 asked for "a human-readable summary" and did not say that a code is
+none. Seventeen writers of error answers send the code where an error has no
+text. REQ-01-229 now says that `error.message` is text for a reader, never the
+code, a reason token or another identifier, and that a client does not branch
+on it. §3.3.9.1 says the same of a failed Job's `error_summary.message`. The
+fixed answer with `internal_error` stays the one exception, for an answer to a
+request only. AC-723 is new and verifies REQ-01-229, REQ-01-248 and
+REQ-01-249; the registry's row for `internal_error` repeats the trailer of
+REQ-01-229 and gains it too. The numbers AC-720 to AC-722 were left free,
+because a branch not yet on `main` uses them.
+
+No adopted sentence changes, and no code, status, detail, retry hint, route or
+schema. One passage was read beside the unit: in the rules on Incident Bundle
+verdicts, a failure of the server's own work ends the Job "with
+`internal_error` under REQ-01-229". It names the code. By the new item of
+§3.3.9.1 the message of such a Job is a text, and the passage keeps its words.
+Until the repair is built, the product is behind this text. The documentation
+lint counts 1659 requirements, 728 criteria and 11745 pairs with no finding.
+
 ## J.2 Adoption ledger
 
 This ledger lists the adoption records of this document set under the
@@ -8102,6 +8128,7 @@ records are in §J.1 or in the document the row names.
 | Other surfaces OS-38, OS-39 and OS-40 | 2027-01-01 | Maintainer answer "Yes, Adopt OS-38, OS-39 and OS-40 into Design as drafted", given to the question "Adopt OS-38, OS-39 and OS-40 into Design as drafted?" | Design 0.32.0 front matter and version paragraph. OS-38: §12.2, one paragraph before the component-state matrix; §12.3, the new row `loading + disabled`; §14.3, the new pair `cp.muted.surface2`; §18.4, the new `D-AC-124`. OS-39: §6.2, the required use of the Inspector section heading and Compact metadata rows; §12.6, one paragraph after its last; §18.5, the new `D-AC-125`. OS-40: §3.9, two sentences in the paragraph on the focus indicators of the active cell and the grid editor; §18.4, the new `D-AC-126`. A button that waits for its own request is drawn as loading and not as unavailable; the name of a group in a menu or a view-bar overlay takes the compact metadata role; the focus indicator of a control in a grid cell lies inside the cell. No token, component variant, fixture, typed contract, Core requirement, existing criterion, identifier, trailer or Appendix F row changes. The record is the 2027-01-01 "Yes, Adopt OS-38, OS-39 and OS-40" paragraphs of §J.1. | None |
 | Report builder authoring libraries AL-18 | 2027-01-01 | Maintainer answer "Yes adopt both parts of AL-18", given to the question "Do you adopt both parts of AL-18, or only the browser part?" | Report Composition 2.16.0: front matter, §1, REQ-RC-113, the new REQ-RC-132a and Table 16-A (`RC-FIX-138`). Core 04 REQ-04-046b and REQ-04-046c. Reporting 2.1.0: front matter, §1, one bullet of REQ-RPT-001, two rows of §6.2, Table 17-A (`expected_export_page_count`), REQ-RPT-091a, the first-slide rule under Table 18-C, the new REQ-RPT-092a and REQ-RPT-096a, REQ-RPT-097, Tables 20-A and 20-B, REQ-RPT-098b, REQ-RPT-099, REQ-RPT-103e, the local-image paragraph of §22, Table 24-C, REQ-RPT-119a, REQ-RPT-119b with Table 24-D, REQ-RPT-121, the §26 rows `RPT-FIX-058` and `RPT-FIX-085` (new), the Table 27-A rows `RPT-AC-TOOLCHAIN-001`, `RPT-AC-SANDBOX-003` and `RPT-AC-DECK-004` (new), and one row of Table 29-A. Testing Harness NLSpec, which carries no document version: the paragraph on the `renderer-node` project, the three paragraphs on rows that run the renderer, the key sentence of the report renderer paragraph of TH-HARNESS-REQ-060, TH-HARNESS-REQ-068 and one sentence on preparation. Decks, generated reports and their diagrams are drawn without a web browser or Slidev, a PDF page agrees with the builder's slide within 1 CSS pixel, the renderer has no network at all, and nothing a report's slide holds is cut. `cartulary.reporting_toolchain_snapshot.v3` and `render_sandbox_observation.v2` replace their earlier versions. No route, error code, output kind, Core 04 criterion, trailer or Appendix F row changes, and no library is authorized. The record is the 2027-01-01 "Yes adopt both parts of AL-18" paragraphs of §J.1. | None |
 | Parties SP-2 | 2027-01-01 | Maintainer answer "Adopt SP-2", and the answer "Corrected (Recommended)" on the sentence that says when an edit is effective | Core 01 REQ-01-668, four sentences at the end of its first paragraph: no-op and changed-field detection is made for each field; a submitted value that is equality-equivalent to the current one changes nothing for its field and keeps the saved spelling; a record patch or applied conflict resolution in which no submitted field changes has no effective source mutation (REQ-01-058); and no changed-field key, conflict fact or published field key names a field whose submitted value was equality-equivalent. No other requirement, criterion, identifier, trailer, contract or Appendix F row changes. The record is the 2027-01-01 "Adopt SP-2" paragraphs of §J.1. | None |
+| Network Flow graph drawing GD-13 | 2027-01-01 | Maintainer answer "Adopt GD-13 (Recommended)", given to the question "Adopt GD-13 into the Core?" | Core 01 REQ-01-229, one paragraph, and §3.3.9.1, one list item; Core 04 AC-723, new, in §9.1A; the trailers of REQ-01-229, REQ-01-248 and REQ-01-249, the registry row of `internal_error`, and Appendix F, the rows that follow. The message of an error answer and of a failed Job is text for a reader, never the code, a reason token or another identifier, and no client branches on it; the fixed answer with `internal_error` is the one exception. No adopted sentence changes. The record is the 2027-01-01 "text of an error" paragraphs of §J.1. | None |
 
 ## J.3 Complete incident portability adoption (2026-11-05)
 

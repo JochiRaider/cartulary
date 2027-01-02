@@ -8,6 +8,8 @@ Sessions of 2026-12-27 and 2026-12-28 UTC, main checkout, first read at `main@82
 
 **Received (2026-12-30).** §21 holds an item from the Network Flow graph drawing plan for the owner of the server's HTTP answers: whether a large answer is compressed on the wire. The owner decided it on 2027-01-01, and §21.6 to §21.11 record what is adopted, built and measured. §21.12 holds the rule for a proxy in front, PX-1, adopted and built on 2027-01-01 and committed on `main` as one commit, the one that adds this sentence. The rest was committed before it, as `84c9fea15`.
 
+**Received (2027-01-01).** §23 holds an item from the Network Flow graph drawing plan that reaches nearly every server owner: an error's text must not be its code. The text is adopted and the build is planned there, not here.
+
 **Deferred (2027-01-01).** §22 holds one cleanup item for the next appropriate schema change: the last two `citext` columns.
 
 ## 1. Scope and source
@@ -2595,3 +2597,15 @@ One new check failed in its first run, and the check was wrong, not the product.
 3. Registered tests repeat the trial's questions: claims, a change of case alone, the refusal of a duplicate, the grid's order, projection against source, and the round trip on populated rows.
 
 **Work that waits for the next baseline.** The prerequisite goes from Core 01 §2.1A, the two paragraphs of Core 04 that name the extensions, the Testing Harness NLSpec and the DDL examples of Appendix C; from `deploy/mvp/postgres-provision.sql`, `migration_state.go`, `internal/testutil/pgcontract/steps.go`, the catalog generator and its ownership manifest; from the threat model's entry; and from the tests that name the extension.
+
+## 23. The text of an error is never its code (received 2027-01-01, adopted, not built)
+
+**What is handed over.** Notice, and no work. The item is G-29 of [the Network Flow graph drawing tracker](network-flow-graph-drawing-tracker.md), which plans and builds it. It stands here because the build changes files of nearly every server owner.
+
+**The rule.** The owner adopted unit GD-13 on 2027-01-01 (§J.1 of Appendix J). Core 01 REQ-01-229 and §3.3.9.1 now say that the message of an error answer and of a failed job is text for a reader, never the code, a reason token or another identifier, and that no client branches on it. AC-723 verifies it. The fixed answer with `internal_error` is the one exception, for an answer to a request only.
+
+**Where the product is behind it.** Seventeen writers of error answers send the code where an error has no text: `internal/platform/httpapi` and its `extensiondiscovery`, and the modules `collaboration`, `entities`, `evidence`, `imports`, `incidentbundles`, `incidents`, `jobapi`, `networkflow`, `reference_data`, `reporting`, `revisions`, `savedviews`, `timeline`, `viewschemas` and `workbook`. The jobs of `incidentbundles` and `reference_data` send it as their message.
+
+**What the owners will see.** WS-28 of that plan gives each code one text in `contracts/errors/index.json`, makes an error without a text impossible to build, and leaves one writer. By its plan it touches about 71 server files. WS-29 makes the workbook show the sentence. Status, code, details and retry hints stay as they are. Neither is built, and each needs the owner's word.
+
+**What to do meanwhile.** A new error gets a text where it is raised, and a new route uses the platform's writer. Nobody copies a writer again.

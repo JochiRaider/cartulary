@@ -134,13 +134,15 @@ found and left, G-28, G-29 and two tests that can fail by their own timing,
 which are now G-31 and G-32. Section 8.32 has the plan, WS-25 to WS-29 and a
 closing WS-V4. WS-25 is built and landed (section 8.33): it repairs G-31 and
 G-32, and found G-33, a product fault of the Timeline, which it repairs too.
-WS-26 is built and landed (section 8.34): it repairs G-28. Nothing else of
-the plan is built or adopted.
+WS-26 is built and landed (section 8.34): it repairs G-28. WS-27 followed
+(section 8.35): the maintainer answered Q-23 with form A and adopted GD-13
+into the Core. WS-28, WS-29 and WS-V4 are not built.
 
 Open:
 
-- Q-23 and the adoption of GD-13, which WS-27 puts to the maintainer. They
-  hold up G-29 alone (section 8.32).
+- WS-28 and WS-29, which build the repair of G-29, and the closing WS-V4
+  (section 8.32). No decision is left before them but the reading of the error
+  texts, which WS-28 puts to the maintainer before it uses them.
 - WS-7's readings and choices (section 8.9), any of which the maintainer
   may overturn. The first of them changes the rows view and the rejected
   view as well as the Graph view.
@@ -1173,7 +1175,7 @@ section 8.24). REPAIRED by WS-26 (section 8.34) and landed.**
   wheel zoom keep the point under the pointer; and a browser row holds it.
 
 **G-29. Other owners' answers send their code as the text (found by WS-20,
-section 8.26). Planned: WS-27 to WS-29.**
+section 8.26). The text is adopted (WS-27); WS-28 and WS-29 are planned.**
 
 - Finding: Core REQ-01-229 makes `error.message` a summary to read, for
   every route. `httpapi.APIError` has a text that may be left out, and the
@@ -1335,15 +1337,14 @@ by WS-25). REPAIRED by WS-25 (section 8.33) and landed.**
 
 ## 6. Decisions for the maintainer
 
-Q-1 to Q-11 and Q-13 are answered; WS-0 raised Q-8, WS-1 Q-9 and Q-10,
-WS-2 Q-11 and WS-4 Q-13. Q-12 and Q-14 to Q-19 are answered too, each in
-its entry, and so are Q-20 to Q-22, raised on 2026-12-31 by the plan of
-section 8.22. Q-23, raised on 2027-01-01 by the plan of section 8.32, is
-open. The maintainer answered Q-2 on 2026-12-27. Asked the same day "Take my
-recommendations for the other six decisions?", the maintainer answered
-"Take them all", which settles Q-1 and Q-3 to Q-7 as recommended. No
-answer adopts specification text: each unit of section 7 is still adopted
-by name.
+Q-1 to Q-11 and Q-13 are answered; WS-0 raised Q-8, WS-1 Q-9 and Q-10, WS-2
+Q-11 and WS-4 Q-13. Q-12 and Q-14 to Q-19 are answered too, each in its entry,
+and so are Q-20 to Q-22, raised on 2026-12-31 by the plan of section 8.22.
+Q-23, raised on 2027-01-01 by the plan of section 8.32, is answered too. The
+maintainer answered Q-2 on 2026-12-27. Asked the same day "Take my
+recommendations for the other six decisions?", the maintainer answered "Take
+them all", which settles Q-1 and Q-3 to Q-7 as recommended. No answer adopts
+specification text: each unit of section 7 is still adopted by name.
 
 - **Q-1. Does the 500 and 1,000 bound apply to marks in a drawing?**
   Recommendation: no. The bound was written for elements mounted in the
@@ -1710,7 +1711,9 @@ by name.
   Design unit, and work and goldens in areas of other owners. Form C: it is
   recorded and left. Recommendation: form A. It mends the breach of Core at
   its cause. Whether a screen should name a code or a reason at all is a
-  question of its own, and nothing in form A stands in its way. **OPEN.**
+  question of its own, and nothing in form A stands in its way. **Answered on
+  2027-01-01 with form A ("Server and workbook"), and adopted text by name
+  apart from it: GD-13, section 7.13.**
 
 ### 6.1 Settled by recommendation
 
@@ -2933,10 +2936,11 @@ free number:
 
 ### 7.13 GD-13, the text of an error in Core 01
 
-Drafted on 2027-01-01 for G-29 (section 8.32). **NOT ADOPTED.** It follows
-form A or B of Q-23. The anchors were read in Core 01 on `352d39fbc`.
-Another session has an uncommitted change of Core 01, so WS-27 reads them
-again before it puts the unit to the maintainer.
+Drafted on 2027-01-01 for G-29 (section 8.32). **ADOPTED on 2027-01-01** on
+the maintainer's answer "Adopt GD-13 (Recommended)", and applied to Core 01
+and Core 04 with its record in Appendix J. Before the question the anchors
+were read again on `8062e0ccf` and the whole unit was tried with the lint
+(section 8.35).
 
 Why. REQ-01-229 asks for "a human-readable summary" and does not say that a
 code is none; 17 writers took it for one. For a failed job §3.3.9.1 names
@@ -2962,11 +2966,19 @@ compact and generic". Proposed, as a new item:
 
 Part 2 makes no exception for `internal_error`: the exception of REQ-01-229
 is for the HTTP boundary, and a job's text can say that the work failed.
-WS-27 looks for a text or a test that says otherwise first.
+Section 8.35 names the passage and the test that were found to touch this.
 
-Part 3, an acceptance criterion with the next free number: every error code
-of the registry and every code a failed job can carry has a text that meets
-parts 1 and 2, and an answer to a request and a failed job each show it.
+Part 3, Core 04 §9.1A, after AC-719, as a new criterion. It joins the trailers
+of REQ-01-229, REQ-01-248 and REQ-01-249 and the registry's row for
+`internal_error`, which repeats the first of them:
+
+> - **AC-723**: For each code with which an answer to a request or a job can
+>   fail, `error.message` of the answer and `error_summary.message` of the
+>   job are text for a reader, and neither is the code, a reason token or
+>   another identifier of this contract. The one exception is an answer with
+>   `internal_error`, whose message is fixed. A job that fails with
+>   `internal_error` carries a text.
+>   - Claim: `base`
 
 ## 8. Workstreams
 
@@ -3003,7 +3015,7 @@ parts 1 and 2, and an answer to a request and a failed job each show it.
 | WS-V3 Closing validation and handoff | G-20 to G-27 | Every one of WS-17 to WS-24 that is built | DONE 2027-01-01 (section 8.31) |
 | WS-25 Tests that wait for what they read | G-31, G-32, G-33 | The maintainer's word to start | Built and landed 2027-01-01 (section 8.33) |
 | WS-26 One measure of the pointer | G-28 | The maintainer's word to start | Built and landed 2027-01-01 (section 8.34) |
-| WS-27 The decision and the text on error texts | G-29 | Q-23; the adoption of GD-13 by name | Planned (section 8.32) |
+| WS-27 The decision and the text on error texts | G-29 | Q-23; the adoption of GD-13 by name | Done 2027-01-01 (section 8.35) |
 | WS-28 One text for each error code | G-29 | WS-27 | Planned (section 8.32) |
 | WS-29 The workbook shows the sentence | G-29 | Q-23; best after WS-28 | Planned (section 8.32) |
 | WS-V4 Closing validation and handoff | G-28, G-29, G-31, G-32 | Every one of WS-25 to WS-29 that is built | Planned (section 8.32) |
@@ -5614,12 +5626,12 @@ raised, and the proofs no run reached.
   render index, and `3c93b9580` commits another plan's Design text. Up
   to `3c93b9580` no commit after `90e312b81` changes Network Flow
   source, client or server, as read on 2026-12-29.
-- With the text of GD-9 to GD-12, Network Flow is 11.6.0 and Design
-  0.30.0. Units GD-1, GD-2 and GD-4 to GD-12 are adopted and GD-3 was not
-  needed, so the next unit is GD-13. Design's last criterion is
-  `D-AC-123` and the NLSpec's is `NF-AC-132`. Read `version:` and
-  the last `D-AC` number again right before a unit is offered or
-  applied, since other sessions adopt into Design.
+- With the text of GD-9 to GD-12, Network Flow is 11.6.0 and Design 0.30.0.
+  Units GD-1, GD-2 and GD-4 to GD-12 are adopted and GD-3 was not needed;
+  GD-13 is adopted into the Core, so the next unit is GD-14. Design's last
+  criterion is `D-AC-123` and the NLSpec's is `NF-AC-132`. Read `version:` and
+  the last `D-AC` number again right before a unit is offered or applied,
+  since other sessions adopt into Design.
 - The drawing is under `apps/web/src/networkFlow/graphDrawing/`. One
   component, `GraphDrawingSurface.tsx`, owns every call into the
   library. Its two hosts are `NetworkFlowExplorationPanel.tsx` and
@@ -8078,8 +8090,8 @@ Written on 2027-01-01 on `352d39fbc`, at the maintainer's request to "Plan a
 comprehensive end-to-end solution to these outstanding issues", which named
 G-28, G-29 and the two tests of section 8.27. Their entries became G-31 and
 G-32. **Status: WS-25 and WS-26 are BUILT and landed (sections 8.33 and
-8.34). The rest is
-PLANNED; nothing of it is built or adopted.** The change of the HTTP layer
+8.34), and WS-27 is DONE (section 8.35). WS-28, WS-29 and WS-V4 are
+PLANNED and not built.** The change of the HTTP layer
 that WS-28 waited for is on `main` since the same day, as `0467590f6`.
 
 Section 5 holds, for each gap, the remediation, the area, the rationale, the
@@ -8203,9 +8215,9 @@ word.
 `tools/contractgen`, a generated package under `internal/gen`,
 `internal/platform/httpapi`, and the 71 files that build an error.
 
-It starts only when the change of `internal/platform/httpapi`, of four
-modules' routes and of Core 01 that another session has pending on `main` is
-committed.
+It waited for another session's change of `internal/platform/httpapi` and of
+four modules' routes, which is on `main` as `0467590f6`. Before it starts,
+every worktree is looked at again for pending changes of these files.
 
 1. Characterize. Record status, code, details, conflict and retry hint of
    every error answer that the existing rows produce. Nothing but the text
@@ -8467,7 +8479,63 @@ them.
 no file of WS-26, so the checks above hold for the landed tree and were not
 run again.
 
-**To take it up.** WS-27, which puts Q-23 and GD-13 to the maintainer.
+**To take it up.** WS-27 (section 8.35).
+
+### 8.35 WS-27: the decision and the text on error texts (G-29)
+
+Done on 2027-01-01 on `8062e0ccf`, on the maintainer's "Land WS-26 on main,
+then continue with WS-27". Documents only. **Status: DONE AND LANDED.**
+
+**What was decided.**
+
+- Q-23: form A, the server, the two jobs and the workbook. Three screens go on
+  printing the code on a line of its own, and the workbook goes on naming a
+  reason token after its sentence.
+- GD-13: adopted as shown in the question. It is in Core 01 REQ-01-229 and
+  §3.3.9.1, in Core 04 as AC-723, and in Appendix F, with its record and
+  ledger row in Appendix J.
+
+**What the recheck changed before the question.**
+
+- The criterion is AC-723. The draft said "the next free number", which is
+  AC-720 on `main`, but the worktree `ws29-part-a` uses 720 to 722 and is not
+  landed.
+- The registry's row for `internal_error` repeats the criteria of REQ-01-229.
+  The lint found it in a trial of the unit, so the row joins the unit.
+- The draft's criterion asked that each code have "a text" which both kinds of
+  answer show. A job may word its failure in its own way, as an import's does,
+  so the criterion asks for a text and not for the same one.
+
+**Found after the question was answered.**
+
+The question said that no rule stands against the unit. One passage and one
+test touch it, and neither had been read by then. Core 01's rules on Incident
+Bundle verdicts say that a failure of the server's own work ends the Job "with
+`internal_error` under REQ-01-229". `requireGenericInternalFailure`
+(`internal/modules/incidentbundles/worker_transitions_test.go`, line 893)
+takes the message of such a Job to be `internal_error` too.
+
+The passage names the code. REQ-01-229 fixes the message for the shared HTTP
+boundary, and the adopted item of §3.3.9.1 and AC-723 both say that the job
+carries a text. So the unit was applied as adopted, the passage keeps its
+words, and WS-28 changes the test. The maintainer may ask for the passage to
+say so itself.
+
+**Handed on.** G-29 is entered in the cross-owner tracker as an item received
+(its §23), so that the owners of the packages WS-28 changes can see it.
+
+**Checks.** `make lint-markdown` passes: 1659 requirements, 728 criteria and
+11745 pairs with no finding. A script compared the words in the documents with
+those shown in the question. No product test ran, because only documents
+changed.
+
+**The landing.** On the maintainer's "Land WS-27 on main, then continue with
+WS-28", replayed onto `d965b0d18`, another plan's text in Core 01 and Appendix
+J. Both records and both ledger rows stand, that plan's first.
+
+**To take it up.** WS-28, whose list of texts the maintainer reads before it
+is used. WS-29 shares `WorkbookMutationRuntime.ts` with the pending work of
+`ws29-part-a`.
 
 ## 9. Risks
 
@@ -9172,3 +9240,8 @@ run again.
   WS-26 on main, then continue with WS-27". The library's pointer layer lies
   over the picture's pixels, and one measure of the pointer serves lines and
   vertices. Next: WS-27, which waits on Q-23 and GD-13.
+- **2027-01-01. WS-27 done and landed (section 8.35).** The maintainer
+  answered Q-23 with form A and adopted GD-13: an error's text is never its
+  code, in an answer and in a failed job. It is in Core 01 and Core 04,
+  AC-723. Landed on "Land WS-27 on main, then continue with WS-28". Next:
+  WS-28.
