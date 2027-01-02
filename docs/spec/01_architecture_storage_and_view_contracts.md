@@ -8297,7 +8297,14 @@ persistence; no-op and changed-field detection; Revisions; field conflicts;
 active claims; request hashing; and Incident Bundle validation MUST consume
 that same result. No consumer may infer semantics from a field name, database
 column, visible label, generic line-versus-note distinction, or newline
-presence.
+presence. No-op and changed-field detection is per field. A submitted value
+whose `equality_value` equals the current `equality_value` of its field changes
+nothing for that field, whether or not other fields in the same request change,
+and the current `stored_value` is retained. A record patch or applied conflict
+resolution in which no submitted field changes has no effective source mutation
+(REQ-01-058). The changed-field keys, revision conflict facts and
+`record_changed` `changed_field_keys[]` of a mutation MUST NOT name a field
+whose submitted value was equality-equivalent.
 
 The exact registry entries and clearability are those in REQ-01-501.
 `primary_email` storage may preserve admitted letter case while equality and
